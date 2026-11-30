@@ -1655,3 +1655,349 @@ update public.rng_meta set min_ver = greatest(min_ver, 10601) where id;
 notify pgrst, 'reload schema';
 
 select id, wk, boss, hp, dmg, spawned_at is not null as summoned, won_at is not null as won from public.rng_raids where wk = public.rng_wk() order by id;
+
+-- ============================================================================
+-- RNGdle Pocket v1.6.2: Raid "Small Enemy Spider" (boss 3 of 5)
+-- Run it together with the 1.6.2 game push (APP_VERSION 1.6.2): the last line makes everyone update.
+-- Order every week: Gibbler → Bosco → Small Enemy Spider → Gibbler ×1.8 → Bosco ×1.8 → Spider ×1.8 → …
+--   (each next raid starts when the last one is beaten; everything resets Monday 0:00).
+-- HP (Nico 30.11.): Small Enemy Spider 198,500 × 1.8 for every time it was already beaten this week. 8 robot parts summon it.
+-- At 20 % HP it turns into the Giant Enemy Spider: giant_at is set once by the hit that gets it there and never undone
+--   (a heal back above 20 % doesn't shrink it again).
+-- Armor (Small 8 / Giant 24) is taken off by the phone, like Bosco's 7s; the server clamps a spider hit to ±1,000.
+-- If Bosco was already beaten this week and the 1.6.1 app started collecting parts for the next Gibbler, that unsummoned
+--   raid becomes the spider (its parts are dropped; the finders keep their prisms), like the 1.6.1 Bosco switch.
+-- Reaction "spider" (raid loot, owned as "rx:spider").
+-- Nico 29.11.: Overclock II (shop.oc2, another −1 s on normal rolls; Nico 30.11.: Overclock I + II no longer work on raid rolls) and Armor Breaker (upgrade: the armor of the current raid
+--   is down by p % for t seconds for everyone; rng_raid_break, raid info brk + brk_ms). Safe to run twice.
+-- ============================================================================
+
+alter table public.rng_raids add column if not exists giant_at timestamptz;
+alter table public.rng_raids add column if not exists brk_pct int not null default 0;
+alter table public.rng_raids add column if not exists brk_until timestamptz;
+
+-- Boss HP: base × 1.8^(wins of that boss in week w).
+create or replace function public.rng_boss_hp(b text, w date default public.rng_wk()) returns int
+  language sql stable security definer set search_path = public as $$
+  select least(2000000000, round((case b when 'bosco' then 77777 when 'spider' then 198500 else 20457 end) * power(1.8, (select count(*) from public.rng_raids
+    where boss = b and won_at is not null and wk = w))))::int $$;
+revoke all on function public.rng_boss_hp(text, date) from public, anon, authenticated;
+
+create or replace function public.rng_raids_hp() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  if new.boss in ('gibbler', 'bosco', 'spider') then new.hp := public.rng_boss_hp(new.boss, new.wk); end if;
+  return new;
+end $$;
+revoke all on function public.rng_raids_hp() from public, anon, authenticated;
+
+drop trigger if exists rng_raids_hp on public.rng_raids;
+create trigger rng_raids_hp before insert on public.rng_raids for each row execute function public.rng_raids_hp();
+
+-- Which boss comes next this week: the newest raid's boss while it isn't beaten, else the next one in the circle
+-- Gibbler → Bosco → Spider → Gibbler. No raid yet = the Gibbler.
+create or replace function public.rng_raid_next(w date) returns text
+  language sql stable security definer set search_path = public as $$
+  select coalesce((select case when r.won_at is null then r.boss when r.boss = 'gibbler' then 'bosco' when r.boss = 'bosco' then 'spider' else 'gibbler' end
+                   from public.rng_raids r where r.wk = w order by r.id desc limit 1), 'gibbler') $$;
+revoke all on function public.rng_raid_next(date) from public, anon, authenticated;
+
+-- 1.6.1 app started a Gibbler right after a Bosco win → that unsummoned raid becomes the spider.
+do $$
+declare
+  w date := public.rng_wk();
+  rid bigint := (select id from public.rng_raids where wk = w order by id desc limit 1);
+  pid bigint := (select id from public.rng_raids where wk = w and id < coalesce(rid, 0) order by id desc limit 1);
+begin
+  if rid is not null and pid is not null
+     and (select boss = 'gibbler' and spawned_at is null and won_at is null from public.rng_raids where id = rid)
+     and (select boss = 'bosco' and won_at is not null from public.rng_raids where id = pid) then
+    delete from public.rng_raid_parts where raid_id = rid;
+    update public.rng_raids set boss = 'spider', hp = public.rng_boss_hp('spider', w), dmg = 0 where id = rid;
+  end if;
+end $$;
+
+-- The newest raid of this week (1.6.2 + 'giant' = the spider turned giant, 'beaten_s' = spider wins this week).
+create or replace function public.rng_raid_info(a uuid) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare rid bigint := (select id from public.rng_raids where wk = public.rng_wk() order by id desc limit 1);
+begin
+  if rid is null then return null; end if;
+  return (select json_build_object(
+    'id', r.id, 'boss', r.boss, 'hp', r.hp, 'dmg', r.dmg,
+    'parts', coalesce((select json_agg(p.part order by p.at) from public.rng_raid_parts p where p.raid_id = r.id), '[]'::json),
+    'found', coalesce((select json_object_agg(p.part, json_build_object('by', ac.display, 'uid', p.account_id)) from public.rng_raid_parts p
+                       left join public.rng_accounts ac on ac.id = p.account_id where p.raid_id = r.id), '{}'::json),
+    'fight', r.spawned_at is not null and r.won_at is null and now() < r.ends_at,
+    'spawned', case when r.spawned_at is null then null else floor(extract(epoch from r.spawned_at) * 1000) end,
+    'ends', case when r.ends_at is null then null else floor(extract(epoch from r.ends_at) * 1000) end,
+    'won', r.won_at is not null,
+    'giant', r.giant_at is not null,
+    'brk', case when r.brk_until > now() then r.brk_pct else 0 end,
+    'brk_ms', case when r.brk_until > now() then ceil(extract(epoch from r.brk_until - now()) * 1000) else 0 end,
+    'starter', (select display from public.rng_accounts where id = r.starter),
+    'beaten', (select count(*) from public.rng_raids x where x.wk = r.wk and x.won_at is not null),
+    'beaten_b', (select count(*) from public.rng_raids x where x.wk = r.wk and x.won_at is not null and x.boss = 'bosco'),
+    'beaten_s', (select count(*) from public.rng_raids x where x.wk = r.wk and x.won_at is not null and x.boss = 'spider'),
+    'next', public.rng_raid_next(r.wk),
+    'mine', (select json_build_object('rolls', f.rolls, 'dmg', f.dmg) from public.rng_raid_fighters f where f.raid_id = r.id and f.account_id = a))
+    from public.rng_raids r where r.id = rid);
+end $$;
+revoke all on function public.rng_raid_info(uuid) from public, anon, authenticated;
+
+-- A part (Gibbler), treasure (Bosco) or robot part (spider) dropped on this phone. The server starts the next raid when the last one
+-- is beaten, picks one of the missing pieces (no duplicates) and summons the boss with the last one (6 / 7 / 8 pieces).
+create or replace function public.rng_raid_part(p_token text, p_req text) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  w date := public.rng_wk();
+  rid bigint;
+  bs text;
+  pool text[];
+  pt text;
+  cnt int;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform pg_advisory_xact_lock(6661);
+  pt := (select part from public.rng_raid_parts where req = p_req and account_id = a limit 1);
+  if pt is not null then
+    return json_build_object('ok', true, 'part', pt, 'again', true, 'raid', public.rng_raid_info(a));
+  end if;
+  rid := (select id from public.rng_raids where wk = w order by id desc limit 1);
+  if rid is null or (select won_at is not null from public.rng_raids where id = rid) then
+    bs := public.rng_raid_next(w);
+    insert into public.rng_raids (wk, boss, hp) values (w, bs, public.rng_boss_hp(bs, w));   -- trigger sets the same hp
+    rid := (select id from public.rng_raids where wk = w order by id desc limit 1);
+  end if;
+  if (select spawned_at is not null from public.rng_raids where id = rid) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));      -- the boss is already here
+  end if;
+  bs := (select boss from public.rng_raids where id = rid);
+  pool := case bs when 'bosco' then array['coin', 'dice', 'ring', 'bag', 'keys', 'joker', 'ticket']
+                  when 'spider' then array['leg', 'bolt', 'gear', 'battery', 'disk', 'cord', 'eye', 'tape']
+                  else array['fart', 'brain', 'beans', 'poop', 'tail', 'head'] end;
+  pt := (select x from unnest(pool) x where x not in (select part from public.rng_raid_parts where raid_id = rid) order by random() limit 1);
+  if pt is null then return json_build_object('ok', false, 'raid', public.rng_raid_info(a)); end if;
+  insert into public.rng_raid_parts (raid_id, part, account_id, req) values (rid, pt, a, p_req);
+  cnt := (select count(*) from public.rng_raid_parts where raid_id = rid);
+  if cnt >= array_length(pool, 1) then
+    update public.rng_raids set spawned_at = now(), starter = a,
+      ends_at = ((w + 7)::timestamp at time zone 'Europe/Berlin') where id = rid;
+  end if;
+  return json_build_object('ok', true, 'part', pt, 'boss', bs, 'summoned', cnt >= array_length(pool, 1), 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_part(text, text) from public;
+grant execute on function public.rng_raid_part(text, text) to anon, authenticated;
+
+-- The phone scored a raid hit: damage (negative = heal) on the boss, the roll on the boss board. Clamp per boss
+-- (Gibbler ±500, Bosco ±3,000, spider ±1,000). The spider turns giant once it is down to 20 % HP.
+create or replace function public.rng_raid_hit(p_token text, p_raid bigint, p_n int, p_ep numeric, p_dmg int) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  bs text;
+  lim int;
+  d int;
+  fin boolean := false;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform 1 from public.rng_raids where id = p_raid for update;
+  if not coalesce((select spawned_at is not null and won_at is null and now() < ends_at from public.rng_raids where id = p_raid), false) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));
+  end if;
+  bs := (select boss from public.rng_raids where id = p_raid);
+  lim := case bs when 'bosco' then 3000 when 'spider' then 1000 else 500 end;
+  d := least(lim, greatest(-lim, coalesce(p_dmg, 0)));
+  update public.rng_raids set dmg = greatest(0, least(hp, dmg + d)) where id = p_raid;
+  if bs = 'spider' then
+    update public.rng_raids set giant_at = now() where id = p_raid and giant_at is null and dmg * 5 >= hp * 4;   -- ≤ 20 % HP left
+  end if;
+  if (select dmg >= hp from public.rng_raids where id = p_raid) then
+    update public.rng_raids set won_at = now(), final_by = a where id = p_raid;
+    fin := true;
+  end if;
+  insert into public.rng_raid_fighters (raid_id, account_id, rolls, dmg, best_ep, best_n, best_at)
+    values (p_raid, a, 1, d, p_ep, p_n, now())
+    on conflict (raid_id, account_id) do update set rolls = rng_raid_fighters.rolls + 1, dmg = rng_raid_fighters.dmg + d,
+      best_ep = greatest(rng_raid_fighters.best_ep, excluded.best_ep),
+      best_n = case when excluded.best_ep > rng_raid_fighters.best_ep then excluded.best_n else rng_raid_fighters.best_n end,
+      best_at = case when excluded.best_ep > rng_raid_fighters.best_ep then excluded.best_at else rng_raid_fighters.best_at end;
+  if (select count(*) < 25 or min(ep) < p_ep from (select ep from public.rng_raid_top where raid_id = p_raid order by ep desc limit 25) t) then
+    insert into public.rng_raid_top (raid_id, account_id, n, ep) values (p_raid, a, p_n, p_ep);
+    delete from public.rng_raid_top where raid_id = p_raid and id not in
+      (select id from public.rng_raid_top where raid_id = p_raid order by ep desc, id limit 25);
+  end if;
+  return json_build_object('ok', true, 'final', fin, 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_hit(text, bigint, int, numeric, int) from public;
+grant execute on function public.rng_raid_hit(text, bigint, int, numeric, int) to anon, authenticated;
+
+-- Reactions: + Spider (raid loot, needs "rx:spider" in the save's owned list, like the Gibbler and Bosco).
+alter table public.rng_reacts drop constraint if exists rng_reacts_kind_check;
+alter table public.rng_reacts add constraint rng_reacts_kind_check check (kind in ('jerry', 'hampter', 'bobert', 'gibbler', 'bosco', 'spider'));
+create or replace function public.rng_react(p_token text, p_event bigint, p_kind text default 'jerry') returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token); owner uuid;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  owner := (select account_id from public.rng_events where id = p_event and at > now() - interval '10 minutes');
+  if owner is null then return json_build_object('ok', false, 'error', 'old'); end if;
+  if owner = a then return json_build_object('ok', false, 'error', 'own'); end if;
+  if p_kind is null or p_kind not in ('jerry', 'hampter', 'bobert', 'gibbler', 'bosco', 'spider') then return json_build_object('ok', false, 'error', 'kind'); end if;
+  if p_kind in ('gibbler', 'bosco', 'spider') and not coalesce((select (data -> 'owned') ? ('rx:' || p_kind) from public.rng_saves where account_id = a), false) then
+    return json_build_object('ok', false, 'error', 'kind');
+  end if;
+  insert into public.rng_reacts (event_id, from_id, kind) values (p_event, a, p_kind) on conflict (event_id, from_id) do nothing;
+  return json_build_object('ok', true);
+end $$;
+revoke all on function public.rng_react(text, bigint, text) from public;
+grant execute on function public.rng_react(text, bigint, text) to anon, authenticated;
+
+-- Armor Breaker (1.6.2 upgrade): an attack broke the armor of the current raid: p % less armor for t s, for everyone.
+-- A stronger break that is still on stays; the same or a weaker one starts over. Clamped to 30 % / 60 s.
+create or replace function public.rng_raid_break(p_token text, p_raid bigint, p_pct int, p_secs int) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  p int := least(30, greatest(1, coalesce(p_pct, 0)));
+  t int := least(60, greatest(1, coalesce(p_secs, 0)));
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform 1 from public.rng_raids where id = p_raid for update;
+  if not coalesce((select spawned_at is not null and won_at is null and now() < ends_at from public.rng_raids where id = p_raid), false) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));
+  end if;
+  update public.rng_raids set brk_pct = p, brk_until = now() + make_interval(secs => t)
+    where id = p_raid and not coalesce(brk_until > now() and brk_pct > p, false);
+  return json_build_object('ok', true, 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_break(text, bigint, int, int) from public;
+grant execute on function public.rng_raid_break(text, bigint, int, int) to anon, authenticated;
+
+-- Overclock II (1.6.2): shop.oc2 = another −1 s on normal rolls (rng_roll). Nico 30.11.: Overclock I + II don't count on raid rolls (rng_raid_roll). Otherwise the 1.6.1 functions.
+create or replace function public.rng_roll(p_token text, p_ver int default null, p_rev int default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  sv jsonb;
+  xp numeric;
+  pr int;
+  lv int;
+  ms int;
+  cd interval;
+  nxt timestamptz;
+  rigged int;
+  pi json;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if p_ver < (select min_ver from public.rng_meta) then raise exception 'update_required'; end if;
+  sv := (select data from public.rng_saves where account_id = a);
+  if p_rev < coalesce((sv ->> 'rev')::int, 0) then
+    return json_build_object('ok', false, 'stale', true);                       -- another copy saved since: load that first (no cooldown used)
+  end if;
+  pi := public.rng_party_info(a);
+  nxt := (select next_roll_at from public.rng_accounts where id = a);
+  if nxt > now() then
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  xp := case when jsonb_typeof(sv -> 'xp') = 'number' then (sv ->> 'xp')::numeric else 0 end;
+  pr := case when jsonb_typeof(sv -> 'pres') = 'number' then least(10, greatest(0, floor((sv ->> 'pres')::numeric)::int)) else 0 end;
+  lv := (select count(*) from unnest(array[22100000, 118000000, 312000000, 333000000, 356000000, 380000000, 406000000, 433000000,
+                                           463000000, 495000000, 529000000, 565000000, 604000000]) t where xp >= t);
+  lv := (array[1, 50, 75, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100])[lv + 1];    -- only the levels that change the speed
+  lv := least(lv, 90 + pr);                                                         -- level cap
+  if pr > 0 then lv := greatest(lv, 89 + pr); end if;                              -- highest level ever reached
+  ms := case when lv >= 100 then 6250 when lv >= 90 then 8250 - 100 * (lv - 89) when lv >= 75 then 8250 when lv >= 50 then 9000 else 10000 end;
+  if (sv -> 'shop' ->> 'oc') = '1' then ms := ms - 1000; end if;                       -- Overclock (shop)
+  if (sv -> 'shop' ->> 'oc2') = '1' then ms := ms - 1000; end if;                      -- Overclock II (shop, 1.6.2)
+  cd := make_interval(secs => ms / 1000.0);
+  if coalesce((select party_until > now() from public.rng_meta), false) then cd := cd / 2; end if;   -- Party Potion (shop)
+  update public.rng_accounts set next_roll_at = now() + cd where id = a and next_roll_at <= now();
+  if not found then                                              -- another roll got there first
+    nxt := (select next_roll_at from public.rng_accounts where id = a);
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  rigged := (select number from public.rng_pranks where account_id = a and remaining > 0);
+  if rigged is not null then                                     -- owner prank: fixed number, doesn't count
+    update public.rng_pranks set remaining = remaining - 1 where account_id = a;
+    return json_build_object('ok', true, 'number', rigged, 'free', true, 'wait_ms', ceil(extract(epoch from cd) * 1000), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  return json_build_object('ok', true, 'number', floor(random() * 1000001)::int, 'wait_ms', ceil(extract(epoch from cd) * 1000), 'party', pi -> 'party', 'joined', pi -> 'joined');
+end $$;
+revoke all on function public.rng_roll(text, int, int) from public;
+grant execute on function public.rng_roll(text, int, int) to anon, authenticated;
+
+create or replace function public.rng_raid_roll(p_token text, p_ver int default null, p_rev int default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  sv jsonb;
+  fr int; mr int;
+  cd numeric;
+  nxt timestamptz;
+  k int;
+  u numeric;
+  pi json;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if p_ver < (select min_ver from public.rng_meta) then raise exception 'update_required'; end if;
+  sv := (select data from public.rng_saves where account_id = a);
+  if p_rev < coalesce((sv ->> 'rev')::int, 0) then return json_build_object('ok', false, 'stale', true); end if;
+  if not coalesce((select r.spawned_at is not null and r.won_at is null and now() < r.ends_at
+                   from public.rng_raids r where r.wk = public.rng_wk() order by r.id desc limit 1), false) then
+    return json_build_object('ok', false, 'over', true, 'raid', public.rng_raid_info(a));
+  end if;
+  pi := public.rng_party_info(a);
+  nxt := (select next_raid_at from public.rng_accounts where id = a);
+  if nxt > now() then
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  fr := least(10, greatest(0, coalesce((sv -> 'up' ->> 'fr')::int, 0)));
+  mr := least(10, greatest(0, coalesce((sv -> 'up' ->> 'mr')::int, 0)));
+  cd := 10 - (array[0, 1, 1.5, 2, 2.5, 3.5, 4, 4.5, 5, 6, 7.5])[fr + 1];           -- Faster Rolls I–X
+  -- Overclock I + II: normal rolls only (Nico 30.11.)
+  if coalesce((select party_until > now() from public.rng_meta), false) then cd := cd / 2; end if;   -- Party Potion
+  update public.rng_accounts set next_raid_at = now() + make_interval(secs => cd) where id = a and next_raid_at <= now();
+  if not found then
+    nxt := (select next_raid_at from public.rng_accounts where id = a);
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  -- More Rolls I–X: 25/50/75 % Double · Double · 25/50/75 % Triple · Triple · 50 % Quadruple · 4 rolls
+  u := random();
+  k := case mr when 0 then 1 when 1 then 1 + (u < 0.25)::int when 2 then 1 + (u < 0.5)::int when 3 then 1 + (u < 0.75)::int
+               when 4 then 2 when 5 then 2 + (u < 0.25)::int when 6 then 2 + (u < 0.5)::int when 7 then 2 + (u < 0.75)::int
+               when 8 then 3 when 9 then 3 + (u < 0.5)::int else 4 end;
+  return json_build_object('ok', true,
+    'numbers', (select json_agg(floor(random() * 1000001)::int) from generate_series(1, k)),
+    'wait_ms', ceil(cd * 1000), 'party', pi -> 'party', 'joined', pi -> 'joined');
+end $$;
+revoke all on function public.rng_raid_roll(text, int, int) from public;
+grant execute on function public.rng_raid_roll(text, int, int) to anon, authenticated;
+
+-- This release needs everyone on v1.6.2 or newer.
+update public.rng_meta set min_ver = greatest(min_ver, 10602) where id;
+notify pgrst, 'reload schema';
+
+select id, wk, boss, hp, dmg, spawned_at is not null as summoned, giant_at is not null as giant, won_at is not null as won from public.rng_raids where wk = public.rng_wk() order by id;
+
+-- RNGdle Pocket 1.6.2: the "ded" reaction (Nico 30.11.; free like Jerry / Hampter / Bobert). Run AFTER release_v1.6.2_spider.sql. Safe to run twice.
+alter table public.rng_reacts drop constraint if exists rng_reacts_kind_check;
+alter table public.rng_reacts add constraint rng_reacts_kind_check check (kind in ('jerry', 'hampter', 'bobert', 'gibbler', 'bosco', 'spider', 'ded'));
+create or replace function public.rng_react(p_token text, p_event bigint, p_kind text default 'jerry') returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token); owner uuid;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  owner := (select account_id from public.rng_events where id = p_event and at > now() - interval '10 minutes');
+  if owner is null then return json_build_object('ok', false, 'error', 'old'); end if;
+  if owner = a then return json_build_object('ok', false, 'error', 'own'); end if;
+  if p_kind is null or p_kind not in ('jerry', 'hampter', 'bobert', 'gibbler', 'bosco', 'spider', 'ded') then return json_build_object('ok', false, 'error', 'kind'); end if;
+  if p_kind in ('gibbler', 'bosco', 'spider') and not coalesce((select (data -> 'owned') ? ('rx:' || p_kind) from public.rng_saves where account_id = a), false) then
+    return json_build_object('ok', false, 'error', 'kind');
+  end if;
+  insert into public.rng_reacts (event_id, from_id, kind) values (p_event, a, p_kind) on conflict (event_id, from_id) do nothing;
+  return json_build_object('ok', true);
+end $$;
+revoke all on function public.rng_react(text, bigint, text) from public;
+grant execute on function public.rng_react(text, bigint, text) to anon, authenticated;
