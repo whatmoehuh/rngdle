@@ -3552,7 +3552,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "f7e253292ab7";                                  // filled in by build_site.py
+const BUILD = "c435146ca70a";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -4803,6 +4803,7 @@ const GIFTS = [
   { id: "thanksgiving-2026", title: "Happy Thanksgiving", msg: "Thank you all for playing my little game. I’m happy you enjoy it so much :)\nI appreciate all of you!", prisms: 500, tier: "PRISMATIC" },
   { id: "warn-autoroll-30.11.2026", to: ["foolishambitions", "yolsen"], ico: "🚨", warn: 1, title: "Auto Rolling Detected: Warning!", msg: "", btn: "OK" },   // Nico 30.11.: only these players, once
   { id: "warn-autoroll-30.11.2026-2", to: ["yolsen"], ico: "🚨", warn: 1, title: "Auto Rolling Detected: Warning!", msg: "", btn: "OK" },   // Nico 30.11. 19:50: second warning
+  { id: "warn-autoroll-30.11.2026-3", to: ["foolishambitions"], ico: "🚨", warn: 1, title: "Auto Rolling Detected: Warning!", msg: "", btn: "OK" },   // Nico 30.11. 21:52: second warning
 ];
 function showGift() {
   const me = String(username).toLowerCase(), g = ready && GIFTS.find((x) => !state.gifts.includes(x.id) && (!x.to || x.to.includes(me))); if (!g || !$("gift").hidden) return;
