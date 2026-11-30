@@ -2315,6 +2315,8 @@ html.giant .bg-web .fog { background: linear-gradient(0deg, rgb(200 30 50 / .18)
 .raidjump.b-spider.giant u { background: linear-gradient(90deg, #7a0a14, #ff2a3a); }
 .raidjump.back { background: var(--card); }
 html.sheet-open .raidjump { visibility: hidden; }
+#gift.warn #gift-title { color: #ff4a4a; }
+#gift.warn .qclaim { border-color: #ff4a4a; }
 </style>
 </head>
 <body>
@@ -3550,7 +3552,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "929530fb97a5";                                  // filled in by build_site.py
+const BUILD = "9aa02e16845c";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -4799,11 +4801,13 @@ $("b-patch").addEventListener("click", openPatch);
 /* ---------- owner gifts: a message + prisms everyone gets once (claimed ids live in the save); claiming opens a loot box with one card ---------- */
 const GIFTS = [
   { id: "thanksgiving-2026", title: "Happy Thanksgiving", msg: "Thank you all for playing my little game. I’m happy you enjoy it so much :)\nI appreciate all of you!", prisms: 500, tier: "PRISMATIC" },
+  { id: "warn-autoroll-30.11.2026", to: ["foolishambitions", "yolsen"], ico: "🚨", warn: 1, title: "Auto Rolling Detected: Warning!", msg: "", btn: "OK" },   // Nico 30.11.: only these players, once
 ];
 function showGift() {
-  const g = ready && GIFTS.find((x) => !state.gifts.includes(x.id)); if (!g || !$("gift").hidden) return;
+  const me = String(username).toLowerCase(), g = ready && GIFTS.find((x) => !state.gifts.includes(x.id) && (!x.to || x.to.includes(me))); if (!g || !$("gift").hidden) return;
   if (summoning || $("lootfx") || $("hell") || $("casino") || $("digfx") || $("spiderfx")) { setTimeout(showGift, 1000); return; }   // not on top of another overlay
-  $("gift-title").textContent = g.title; $("gift-msg").textContent = g.msg;
+  $("gift-title").textContent = g.title; $("gift-msg").textContent = g.msg; $("gift-msg").hidden = !g.msg;
+  $("gift-ico").textContent = g.ico || "🦃"; $("gift-claim").textContent = g.btn || "Claim"; $("gift").classList.toggle("warn", !!g.warn);
   $("gift-claim").dataset.gift = g.id; $("gift-claim").disabled = false;
   $("gift").hidden = false; document.documentElement.classList.add("sheet-open");
 }
@@ -4812,7 +4816,8 @@ $("gift-claim").addEventListener("click", (e) => {
   if (!g || b.disabled) return; b.disabled = true;
   $("gift").hidden = true; if ($("settings").hidden && $("patch").hidden) document.documentElement.classList.remove("sheet-open");
   if (state.gifts.includes(g.id)) return;
-  state.gifts.push(g.id); state.prisms += g.prisms; state.prisms_total += g.prisms; scheduleSave(); markDirtyViews();
+  state.gifts.push(g.id); if (!g.prisms) { scheduleSave(); return; }   // a message only (warning)
+  state.prisms += g.prisms; state.prisms_total += g.prisms; scheduleSave(); markDirtyViews();
   lootShow([{ tier: g.tier, ti: LOOT.findIndex((x) => x[1] === g.tier), txt: `+${fmt(g.prisms)} ${prismIco()}` }], false, false, true);
 });
 $("patch-x").addEventListener("click", closePatch);
