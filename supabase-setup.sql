@@ -2306,3 +2306,242 @@ begin
                   where day between date_trunc('month', today)::date and today
                   group by account_id) m on m.account_id = b.account_id), '[]'::json);
 end $$;
+
+-- RNGdle Pocket 1.7.1 (Nico 02.12.2026). Run AFTER release_v1.7.0_bling.sql. Safe to run twice. Needs no forced update (1.7.0 pages keep working).
+-- · Taunt: after your own Mythic / Prismatic roll you can attach one of your reactions to its announcement (rng_taunt, table rng_taunts).
+-- · rng_news: a small check-in (every 4 s) only for announcements, reactions and taunts, so they arrive faster (rng_pulse stays every 15 s).
+-- · rng_shout returns the event id (for the taunt). Raid Prismatics are announced too (client).
+-- · Bling Brothers: a Trash attack turns off the front brother's trick for everyone until the next switch or 5 minutes (rng_bl_off, rng_raids.bl_off_*, sent in rng_news).
+-- · Armor Breaker buff: up to −70 % armor for up to 120 s (rng_raid_break allows up to 90 % / 180 s).
+
+create table if not exists public.rng_taunts (
+  id         bigserial primary key,
+  at         timestamptz not null default now(),
+  event_id   bigint not null unique references public.rng_events(id) on delete cascade,
+  kind       text not null
+);
+alter table public.rng_taunts enable row level security;
+revoke all on public.rng_taunts from anon, authenticated;
+create index if not exists rng_taunts_at on public.rng_taunts (at);
+
+create or replace function public.rng_shout(p_token text, p_n int, p_ep numeric, p_prism boolean default false, p_roll int default null, p_trash boolean default false) returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token); eid bigint;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  delete from public.rng_events where at < now() - interval '1 day';
+  if p_roll is not null then
+    eid := (select id from public.rng_events where account_id = a and roll = p_roll order by id desc limit 1);
+    if eid is not null then return json_build_object('ok', true, 'id', eid); end if;
+  end if;
+  insert into public.rng_events (account_id, n, ep, prism, roll, trash) values (a, p_n, coalesce(p_ep, 0), coalesce(p_prism, false), p_roll, coalesce(p_trash, false));
+  eid := (select max(id) from public.rng_events where account_id = a);
+  return json_build_object('ok', true, 'id', eid);
+end $$;
+revoke all on function public.rng_shout(text, int, numeric, boolean, int, boolean) from public;
+grant execute on function public.rng_shout(text, int, numeric, boolean, int, boolean) to anon, authenticated;
+
+-- Your own Mythic / Prismatic announcement (not Trash), at most 2 minutes old, one taunt each; raid reactions need "rx:<kind>" in the save.
+create or replace function public.rng_taunt(p_token text, p_event bigint, p_kind text) returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if not exists (select 1 from public.rng_events where id = p_event and account_id = a and not trash and at > now() - interval '2 minutes') then
+    return json_build_object('ok', false, 'error', 'old');
+  end if;
+  if p_kind is null or p_kind not in ('jerry', 'hampter', 'bobert', 'gibbler', 'bosco', 'spider', 'ded', 'shizzle', 'bling', 'booyah') then return json_build_object('ok', false, 'error', 'kind'); end if;
+  if p_kind in ('gibbler', 'bosco', 'spider', 'shizzle', 'bling', 'booyah') and not coalesce((select (data -> 'owned') ? ('rx:' || p_kind) from public.rng_saves where account_id = a), false) then
+    return json_build_object('ok', false, 'error', 'kind');
+  end if;
+  insert into public.rng_taunts (event_id, kind) values (p_event, p_kind) on conflict (event_id) do nothing;
+  return json_build_object('ok', true);
+end $$;
+revoke all on function public.rng_taunt(text, bigint, text) from public;
+grant execute on function public.rng_taunt(text, bigint, text) to anon, authenticated;
+
+-- Announcements (others' Mythic / Prismatic / Trash), reactions to yours, others' taunts. Null ids = just the newest ids (first call).
+alter table public.rng_raids add column if not exists bl_off_k int, add column if not exists bl_off_at timestamptz;
+
+create or replace function public.rng_bl_off(p_token text, p_raid bigint, p_k int) returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if p_k is null or p_k not in (0, 1, 2) then return json_build_object('ok', false); end if;
+  update public.rng_raids set bl_off_k = p_k, bl_off_at = now()
+    where id = p_raid and boss = 'bling' and spawned_at is not null and won_at is null and now() < ends_at;
+  return json_build_object('ok', found);
+end $$;
+revoke all on function public.rng_bl_off(text, bigint, int) from public;
+grant execute on function public.rng_bl_off(text, bigint, int) to anon, authenticated;
+
+create or replace function public.rng_news(p_token text, p_ev bigint default null, p_rx bigint default null, p_tt bigint default null) returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  return json_build_object(
+    'evmax', (select coalesce(max(id), 0) from public.rng_events),
+    'rxmax', (select coalesce(max(id), 0) from public.rng_reacts),
+    'ttmax', (select coalesce(max(id), 0) from public.rng_taunts),
+    'bloff', (select json_build_object('id', r.id, 'k', r.bl_off_k, 'age', (extract(epoch from now() - r.bl_off_at) * 1000)::bigint)
+              from public.rng_raids r where r.bl_off_at > now() - interval '5 minutes' and r.won_at is null order by r.id desc limit 1),
+    'ev', case when p_ev is null then '[]'::json else coalesce((select json_agg(x order by x.id) from (
+        select e.id, e.account_id as uid, ac.display as by, e.n, e.ep, e.prism, e.trash, t.kind as tt
+        from public.rng_events e join public.rng_accounts ac on ac.id = e.account_id left join public.rng_taunts t on t.event_id = e.id
+        where e.id > p_ev and e.account_id <> a and e.at > now() - interval '2 minutes'
+        order by e.id limit 5) x), '[]'::json) end,
+    'rx', case when p_rx is null then '[]'::json else coalesce((select json_agg(y order by y.id) from (
+        select r.id, ac.display as by, r.kind, e.n
+        from public.rng_reacts r join public.rng_events e on e.id = r.event_id join public.rng_accounts ac on ac.id = r.from_id
+        where r.id > p_rx and e.account_id = a and r.at > now() - interval '10 minutes'
+        order by r.id limit 10) y), '[]'::json) end,
+    'tt', case when p_tt is null then '[]'::json else coalesce((select json_agg(z order by z.id) from (
+        select t.id, t.kind, e.id as ev, e.account_id as uid, ac.display as by, e.n, e.ep, e.prism
+        from public.rng_taunts t join public.rng_events e on e.id = t.event_id join public.rng_accounts ac on ac.id = e.account_id
+        where t.id > p_tt and e.account_id <> a and t.at > now() - interval '2 minutes'
+        order by t.id limit 5) z), '[]'::json) end);
+end $$;
+revoke all on function public.rng_news(text, bigint, bigint, bigint) from public;
+grant execute on function public.rng_news(text, bigint, bigint, bigint) to anon, authenticated;
+
+-- Armor Breaker buff (1.7.1): allow up to −90 % and 180 s (the game sends up to 70 % / 120 s).
+create or replace function public.rng_raid_break(p_token text, p_raid bigint, p_pct int, p_secs int) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  p int := least(90, greatest(1, coalesce(p_pct, 0)));
+  t int := least(180, greatest(1, coalesce(p_secs, 0)));
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform 1 from public.rng_raids where id = p_raid for update;
+  if not coalesce((select spawned_at is not null and won_at is null and now() < ends_at from public.rng_raids where id = p_raid), false) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));
+  end if;
+  update public.rng_raids set brk_pct = p, brk_until = now() + make_interval(secs => t)
+    where id = p_raid and not coalesce(brk_until > now() and brk_pct > p, false);
+  return json_build_object('ok', true, 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_break(text, bigint, int, int) from public;
+grant execute on function public.rng_raid_break(text, bigint, int, int) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+
+-- 1.7.1 More Rolls (Nico 02.12.): every roll counts now (XP, badges, quests, stats) and deals damage (one rng_raid_hit per roll; only the best gets the weapon).
+-- 15 levels, Roll 4 times at XV (was X). Old clients still work (they use the best number). Safe to run twice.
+create or replace function public.rng_raid_roll(p_token text, p_ver int default null, p_rev int default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  sv jsonb;
+  fr int; mr int;
+  cd numeric;
+  nxt timestamptz;
+  k int;
+  u numeric;
+  e numeric;
+  pi json;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if p_ver < (select min_ver from public.rng_meta) then raise exception 'update_required'; end if;
+  sv := (select data from public.rng_saves where account_id = a);
+  if p_rev < coalesce((sv ->> 'rev')::int, 0) then return json_build_object('ok', false, 'stale', true); end if;
+  if not coalesce((select r.spawned_at is not null and r.won_at is null and now() < r.ends_at
+                   from public.rng_raids r where r.wk = public.rng_wk() order by r.id desc limit 1), false) then
+    return json_build_object('ok', false, 'over', true, 'raid', public.rng_raid_info(a));
+  end if;
+  pi := public.rng_party_info(a);
+  nxt := (select next_raid_at from public.rng_accounts where id = a);
+  if nxt > now() then
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  fr := least(10, greatest(0, coalesce((sv -> 'up' ->> 'fr')::int, 0)));
+  mr := least(15, greatest(0, coalesce((sv -> 'up' ->> 'mr')::int, 0)));
+  cd := 10 - (array[0, 1, 1.5, 2, 2.5, 3.5, 4, 4.5, 5, 6, 7.5])[fr + 1];           -- Faster Rolls I–X
+  -- Overclock I + II: normal rolls only (Nico 30.11.)
+  if coalesce((select party_until > now() from public.rng_meta), false) then cd := cd / 2; end if;   -- Party Potion
+  update public.rng_accounts set next_raid_at = now() + make_interval(secs => cd) where id = a and next_raid_at <= now();
+  if not found then
+    nxt := (select next_raid_at from public.rng_accounts where id = a);
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  -- More Rolls I–XV (1.7.1, Nico 02.12.): average rolls per level, later levels give more; 2.25 = 2 rolls + 25 % for a 3rd
+  u := random();
+  e := (array[1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.65, 1.8, 2, 2.25, 2.5, 2.75, 3, 3.33, 3.67, 4])[mr + 1];
+  k := floor(e)::int + (u < e - floor(e))::int;
+  return json_build_object('ok', true,
+    'numbers', (select json_agg(floor(random() * 1000001)::int) from generate_series(1, k)),
+    'wait_ms', ceil(cd * 1000), 'party', pi -> 'party', 'joined', pi -> 'joined');
+end $$;
+revoke all on function public.rng_raid_roll(text, int, int) from public;
+grant execute on function public.rng_raid_roll(text, int, int) to anon, authenticated;
+
+-- 1.7.1 Bling Brothers own stats (Nico 02.12.): HP share Fo Shizzle 40 % · Bling-Bling 35 % · Boo-Yah the rest (25 %) (was a third each).
+-- Armor is client-side (9 / 12 / 5 per brother standing). Must match blHp() in the game. Safe to run twice.
+create or replace function public.rng_bl_cap(h int, k int) returns int language sql immutable as $$
+  select (case k when 0 then h::bigint * 40 / 100 when 1 then h::bigint * 35 / 100 else h - h::bigint * 40 / 100 - h::bigint * 35 / 100 end)::int
+$$;
+revoke all on function public.rng_bl_cap(int, int) from public;
+create or replace function public.rng_raid_hit(p_token text, p_raid bigint, p_n int, p_ep numeric, p_dmg int, p_bro int default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  bs text;
+  lim int;
+  d int;
+  fin boolean := false;
+  ko boolean := false;
+  h int;
+  b int[];
+  k int;
+  old int;
+  cap int;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform 1 from public.rng_raids where id = p_raid for update;
+  if not coalesce((select spawned_at is not null and won_at is null and now() < ends_at from public.rng_raids where id = p_raid), false) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));
+  end if;
+  bs := (select boss from public.rng_raids where id = p_raid);
+  lim := case bs when 'bosco' then 3000 when 'spider' then 1000 when 'bling' then 1000 else 500 end;
+  d := least(lim, greatest(-lim, coalesce(p_dmg, 0)));
+  if bs = 'bling' then
+    h := (select hp from public.rng_raids where id = p_raid);
+    b := coalesce((select bro from public.rng_raids where id = p_raid), array[0, 0, 0]);
+    k := p_bro;
+    if k is null or k < 0 or k > 2 or b[k + 1] >= public.rng_bl_cap(h, k) then
+      k := coalesce((select i from generate_series(0, 2) i where b[i + 1] < public.rng_bl_cap(h, i) order by i limit 1), 0);
+    end if;
+    cap := public.rng_bl_cap(h, k);
+    old := b[k + 1];
+    b[k + 1] := greatest(0, least(cap, old + d));
+    ko := old < cap and b[k + 1] >= cap;
+    update public.rng_raids set bro = b, dmg = least(hp, b[1] + b[2] + b[3]) where id = p_raid;
+  else
+    update public.rng_raids set dmg = greatest(0, least(hp, dmg + d)) where id = p_raid;
+  end if;
+  if bs = 'spider' then
+    update public.rng_raids set giant_at = now() where id = p_raid and giant_at is null and dmg * 5 >= hp * 4;   -- ≤ 20 % HP left
+  end if;
+  if (select dmg >= hp from public.rng_raids where id = p_raid) then
+    update public.rng_raids set won_at = now(), final_by = a where id = p_raid;
+    fin := true;
+  end if;
+  insert into public.rng_raid_fighters (raid_id, account_id, rolls, dmg, best_ep, best_n, best_at)
+    values (p_raid, a, 1, d, p_ep, p_n, now())
+    on conflict (raid_id, account_id) do update set rolls = rng_raid_fighters.rolls + 1, dmg = rng_raid_fighters.dmg + d,
+      best_ep = greatest(rng_raid_fighters.best_ep, excluded.best_ep),
+      best_n = case when excluded.best_ep > rng_raid_fighters.best_ep then excluded.best_n else rng_raid_fighters.best_n end,
+      best_at = case when excluded.best_ep > rng_raid_fighters.best_ep then excluded.best_at else rng_raid_fighters.best_at end;
+  if (select count(*) < 25 or min(ep) < p_ep from (select ep from public.rng_raid_top where raid_id = p_raid order by ep desc limit 25) t) then
+    insert into public.rng_raid_top (raid_id, account_id, n, ep) values (p_raid, a, p_n, p_ep);
+    delete from public.rng_raid_top where raid_id = p_raid and id not in
+      (select id from public.rng_raid_top where raid_id = p_raid order by ep desc, id limit 25);
+  end if;
+  return json_build_object('ok', true, 'final', fin, 'ko', ko, 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_hit(text, bigint, int, numeric, int, int) from public;
+grant execute on function public.rng_raid_hit(text, bigint, int, numeric, int, int) to anon, authenticated;
+
+notify pgrst, 'reload schema';
