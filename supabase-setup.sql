@@ -2638,3 +2638,53 @@ begin
 end $$;
 revoke all on function public.rng_raid_roll(text, int, int) from public;
 grant execute on function public.rng_raid_roll(text, int, int) to anon, authenticated;
+
+
+-- Farty Party (04.12.2026): Marty Party now starts a Farty Party = a party (2× speed) for 2 min per person online
+-- (you included; adds to a running party), people who join during it add 2 min, quests finished during it pay 2× (client).
+alter table public.rng_meta add column if not exists farty_until timestamptz;
+
+create or replace function public.rng_party_info(a uuid) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare joined boolean;
+begin
+  update public.rng_meta
+     set party_until = party_until + case when farty_until > now() then interval '2 minutes' else interval '1 minute' end,
+         farty_until = case when farty_until > now() then farty_until + interval '2 minutes' else farty_until end,
+         party_ids = party_ids || a
+   where id and party_until > now() and not (a = any(party_ids));
+  joined := found;
+  return json_build_object('joined', joined,
+    'party', (select case when m.party_until > now() then json_build_object(
+                'left_ms', ceil(extract(epoch from m.party_until - now()) * 1000),
+                'farty_ms', case when m.farty_until > now() then ceil(extract(epoch from m.farty_until - now()) * 1000) else 0 end,
+                'by', (select display from public.rng_accounts where id = m.party_by),
+                'n', cardinality(m.party_ids),
+                'mine', m.party_by = a) end
+              from public.rng_meta m where m.id));
+end $$;
+revoke all on function public.rng_party_info(uuid) from public, anon, authenticated;
+
+create or replace function public.rng_farty_start(p_token text, p_req text default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare a uuid := public.rng_session(p_token); here int; dur interval;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if p_req is not null and exists (select 1 from public.rng_meta where id and party_req = p_req and party_by = a) then
+    return public.rng_pulse(p_token, true);                         -- asked again after a lost answer: it's already counted
+  end if;
+  update public.rng_accounts set last_seen = now() where id = a;
+  here := (select count(*) from public.rng_accounts where last_seen > now() - interval '100 seconds');   -- you included
+  dur := greatest(here, 1) * interval '2 minutes';
+  update public.rng_meta
+     set party_ids = case when party_until > now()
+                          then array(select distinct x from unnest(party_ids || array(select id from public.rng_accounts where last_seen > now() - interval '100 seconds')) x)
+                          else array(select id from public.rng_accounts where last_seen > now() - interval '100 seconds') end,
+         party_until = greatest(coalesce(party_until, now()), now()) + dur,
+         farty_until = greatest(coalesce(farty_until, now()), now()) + dur,
+         party_by = a, party_req = p_req
+   where id;
+  return public.rng_pulse(p_token, true);
+end $$;
+revoke all on function public.rng_farty_start(text, text) from public;
+grant execute on function public.rng_farty_start(text, text) to anon, authenticated;

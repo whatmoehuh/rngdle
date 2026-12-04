@@ -1083,34 +1083,42 @@ img.photo { image-rendering: auto !important; }                       /* v1.6 re
 .pf1 { --pc: #b87a45; box-shadow: inset 0 0 0 1px rgba(255, 205, 160, .25); }
 .pf2 { --pc: #d9e0ea; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35), 0 0 4px rgba(220, 232, 255, .35); }
 .pf3 { --pc: #ffcd38; box-shadow: inset 0 0 0 1px rgba(255, 244, 190, .5), 0 0 6px rgba(255, 196, 40, .55); }
-.pf4 { --pc: #2fe39b; box-shadow: inset 0 0 0 1px rgba(190, 255, 225, .45), 0 0 7px rgba(47, 227, 155, .55); }
-.pf5 { --pc: #4b92ff; box-shadow: inset 0 0 0 1px rgba(200, 225, 255, .5), 0 0 8px rgba(75, 146, 255, .65); animation: pfbeat 2.4s ease-in-out infinite; }
-/* 6–10: gems on the top and bottom edge that twinkle */
-.pf6, .pf7, .pf8 { animation: pfbeat 2.2s ease-in-out infinite; }
-.pf6 { --pc: #b862ff; --pgm: #f0d6ff; box-shadow: inset 0 0 0 1px rgba(235, 205, 255, .5), 0 0 9px rgba(184, 98, 255, .7); }
-.pf7 { --pc: #ff3a5c; --pgm: #ffd0d8; box-shadow: inset 0 0 0 1px rgba(255, 200, 210, .5), 0 0 10px rgba(255, 58, 92, .7); }
-.pf8 { --pc: #e6fbff; --pgm: #ffffff; box-shadow: inset 0 0 0 1px rgba(150, 240, 255, .6), 0 0 10px rgba(140, 235, 255, .8), 0 0 18px rgba(140, 235, 255, .3); }
-.pf6::before, .pf6::after, .pf7::before, .pf7::after, .pf8::before, .pf8::after { left: 50%; width: 6px; height: 6px; margin-left: -3px; background: var(--pgm); border: 1px solid var(--pc); transform: rotate(45deg); box-shadow: 0 0 5px var(--pc); animation: pftw 1.8s ease-in-out infinite; }
-.pf6::before, .pf7::before, .pf8::before { top: -5px; }
-.pf6::after, .pf7::after, .pf8::after { bottom: -5px; animation-delay: -.9s; }
-.pf9, .pf10 { border-color: #ff5ad1 #7a5cff #2ee6ff #ffd25a; box-shadow: 0 0 8px rgba(160, 110, 255, .8), 0 0 16px rgba(46, 230, 255, .35); }
-.pf9::before, .pf10::before { content: "✦"; top: -9px; left: 50%; width: 12px; margin-left: -6px; font-size: 12px; line-height: 12px; text-align: center; color: #fff; text-shadow: 0 0 4px #ff5ad1, 0 0 8px #7a5cff; animation: pfstar 2s ease-in-out infinite; }
-.pf9::after { content: "✦"; bottom: -9px; left: 50%; width: 12px; margin-left: -6px; font-size: 12px; line-height: 12px; text-align: center; color: #fff; text-shadow: 0 0 4px #2ee6ff, 0 0 8px #7a5cff; animation: pfstar 2s ease-in-out -1s infinite; }
+/* 4–8 gemstone frames (reworked 04.12., simple): a clean ring shaded like a cut stone (light top, dark bottom), a faint inner line, soft glow, one small cut gem on top */
+.pf4, .pf5, .pf6, .pf7, .pf8 { animation: pfbeat 2.6s ease-in-out infinite; }
+.pf4 { --g1: #a9ffd9; --g2: #22c77f; --g3: #0a6a41; --gl: rgba(47, 227, 155, .55); }
+.pf5 { --g1: #b9d3ff; --g2: #3a78ff; --g3: #12348f; --gl: rgba(75, 146, 255, .6); }
+.pf6 { --g1: #ecd2ff; --g2: #a855ff; --g3: #4d1a85; --gl: rgba(184, 98, 255, .65); }
+.pf7 { --g1: #ffc9d3; --g2: #ff3358; --g3: #800a1e; --gl: rgba(255, 58, 92, .65); }
+.pf8 { --g1: #ffffff; --g2: #cfefff; --g3: #7fb2cc; --gl: rgba(160, 235, 255, .8); }
+.av > .pf4, .av > .pf5, .av > .pf6, .av > .pf7, .av > .pf8 { --pc: var(--g2); border-color: var(--g1) var(--g2) var(--g3) var(--g2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 0 8px var(--gl); }
+.av > .pf8 { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3), 0 0 10px var(--gl), 0 0 18px rgba(160, 235, 255, .3); }
+.pf4::before, .pf5::before, .pf6::before, .pf7::before, .pf8::before { top: -4px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; transform: rotate(45deg); background: linear-gradient(135deg, #fff 0 18%, var(--g1) 18% 42%, var(--g2) 42% 68%, var(--g3) 68%); border: 1px solid var(--g1); box-shadow: 0 0 5px var(--gl); }
+.pcard .pf4::before, .pcard .pf5::before, .pcard .pf6::before, .pcard .pf7::before, .pcard .pf8::before { top: -6px; width: 10px; height: 10px; margin-left: -5px; }
+.prow .pf4::before, .prow .pf5::before, .prow .pf6::before, .prow .pf7::before, .prow .pf8::before, #mythmsg .pf4::before, #mythmsg .pf5::before, #mythmsg .pf6::before, #mythmsg .pf7::before, #mythmsg .pf8::before { top: -3px; width: 5px; height: 5px; margin-left: -2.5px; }
+/* Cosmic (reworked 04.12.): deep-space ring, a small planet on top, star specks on the ring that twinkle */
+.av > .pf9 { --pc: #7a5cff; border-color: #a47dff #4f6bff #3fd8ff #c45cff; box-shadow: 0 0 0 1px rgba(14, 10, 48, .9), inset 0 0 0 1px rgba(205, 195, 255, .35), 0 0 10px rgba(110, 90, 255, .8), 0 0 20px rgba(63, 216, 255, .3); animation: pfbeat 2.6s ease-in-out infinite; }
+.pf9::before { top: -4px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0, #d6c8ff 22%, #7a5cff 58%, #2a1a7a 100%); box-shadow: 0 0 0 1px rgba(14, 10, 48, .9), 0 0 6px #7a5cff, 0 0 10px rgba(63, 216, 255, .5); }
+.pcard .pf9::before { top: -6px; width: 11px; height: 11px; margin-left: -5.5px; }
+.prow .pf9::before, #mythmsg .pf9::before { top: -3px; width: 5px; height: 5px; margin-left: -2.5px; }
+.pf9::after { inset: -2px; border-radius: inherit; background-image: radial-gradient(circle at 22% 1px, #fff 0 .9px, rgba(170, 200, 255, .5) 1.3px, transparent 1.9px), radial-gradient(circle at 70% 1px, #cfe9ff 0 .7px, transparent 1.6px), radial-gradient(circle at calc(100% - 1px) 30%, #fff 0 .9px, rgba(170, 200, 255, .5) 1.3px, transparent 1.9px), radial-gradient(circle at calc(100% - 1px) 70%, #e6dcff 0 .7px, transparent 1.6px), radial-gradient(circle at 80% calc(100% - 1px), #fff 0 .9px, rgba(170, 200, 255, .5) 1.3px, transparent 1.9px), radial-gradient(circle at 1px 64%, #cfe9ff 0 .9px, rgba(170, 200, 255, .5) 1.3px, transparent 1.9px), radial-gradient(circle at 1px 28%, #fff 0 .7px, transparent 1.6px); animation: pfspk 2.8s ease-in-out infinite; }
+@keyframes pfspk { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+/* Ascended (04.12.): shimmering — base ring + a second ring whose colours fade in and out + a white light running around the ring */
+.av > .pf10 { --pc: #ff5ad1; border-color: #ff5ad1 #7a5cff #2ee6ff #ffd25a; box-shadow: 0 0 8px rgba(160, 110, 255, .8), 0 0 16px rgba(46, 230, 255, .35); }
+.pf10::before { inset: -2px; border-radius: inherit; border: 2px solid transparent; border-top-color: #fff; box-shadow: 0 -3px 6px -2px rgba(255, 255, 255, .9); opacity: 0; animation: pfshim 3.2s ease-in-out infinite; }
+@keyframes pfshim { 0% { opacity: 0; transform: rotate(0deg); } 12% { opacity: .95; transform: rotate(0deg); } 24% { opacity: 0; transform: rotate(0deg); } 25% { opacity: 0; transform: rotate(90deg); } 37% { opacity: .95; transform: rotate(90deg); } 49% { opacity: 0; transform: rotate(90deg); } 50% { opacity: 0; transform: rotate(180deg); } 62% { opacity: .95; transform: rotate(180deg); } 74% { opacity: 0; transform: rotate(180deg); } 75% { opacity: 0; transform: rotate(270deg); } 87% { opacity: .95; transform: rotate(270deg); } 99%, 100% { opacity: 0; transform: rotate(270deg); } }
 /* Ascended: a second ring with the colours one side on fades in and out, so the colours seem to run around */
 .pf10 { border-color: #ffd25a #ff5ad1 #7a5cff #2ee6ff; box-shadow: 0 0 9px rgba(255, 220, 120, .85), 0 0 18px rgba(255, 90, 209, .45); }
-.pf10::after { inset: -2px; border-radius: inherit; border: 2px solid; border-color: #2ee6ff #ffd25a #ff5ad1 #7a5cff; animation: pffade 1.6s ease-in-out infinite alternate; }
-.pcard .pf9::before, .pcard .pf10::before, .pcard .pf9::after { font-size: 15px; width: 16px; margin-left: -8px; }
+.pf10::after { inset: -2px; border-radius: inherit; border: 2px solid; border-color: #2ee6ff #ffd25a #ff5ad1 #7a5cff; animation: pffade 1.2s ease-in-out infinite alternate; }
 /* one star per prestige (Time Machine), on the bottom edge of the ring; it replaces the bottom gem / star of tiers 6–9 */
-.pf > .pst { position: absolute; left: 50%; bottom: -1px; transform: translate(-50%, 50%); padding: 0 2px; border-radius: 6px; background: #12141c; color: #ffd25a; font: normal 700 7px/1.15 system-ui, sans-serif; letter-spacing: -.5px; white-space: nowrap; text-shadow: 0 0 3px rgba(255, 196, 40, .8); }
-.pcard .pf > .pst { font-size: 10px; letter-spacing: 0; }
-.prow .pf > .pst, #mythmsg .pf > .pst { font-size: 5.5px; padding: 0 1px; }
-.pf6.ps::after, .pf7.ps::after, .pf8.ps::after, .pf9.ps::after { display: none; }
+.pf > .pst { position: absolute; left: 50%; bottom: -1px; transform: translate(-50%, 50%); z-index: 2; padding: 0 2px; color: #ffdb4d; font: normal 700 9px/1.1 system-ui, sans-serif; letter-spacing: 0; white-space: nowrap; text-shadow: 1px 0 0 #12141c, -1px 0 0 #12141c, 0 1px 0 #12141c, 0 -1px 0 #12141c, 0 0 4px rgba(255, 196, 40, .6); }
+.pcard .pf > .pst { font-size: 13px; padding: 0 3px; }
+.prow .pf > .pst, #mythmsg .pf > .pst { font-size: 7px; padding: 0 1px; text-shadow: .5px 0 0 #12141c, -.5px 0 0 #12141c, 0 .5px 0 #12141c, 0 -.5px 0 #12141c; }
 /* 6+ prestiges (Nico 25.11.): one star each, evenly around the ring; they replace the top gem / star too */
-.pf.pa::before { display: none; }
-.pf > .psa { position: absolute; transform: translate(-50%, -50%); color: #ffd25a; font: normal 700 8px/1 system-ui, sans-serif; text-shadow: 0 0 2px #12141c, 0 0 1px #12141c, 0 0 4px rgba(255, 200, 60, .6); animation: pfst 2.4s ease-in-out infinite; }
-.pcard .pf > .psa { font-size: 11px; }
-.prow .pf > .psa, #mythmsg .pf > .psa { font-size: 6px; text-shadow: 0 0 1px #12141c; }
-@keyframes pfst { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+.pf.pa:not(.pf10)::before { display: none; }
+.pf > .psa { position: absolute; z-index: 2; transform: translate(-50%, -50%); color: #ffdb4d; font: normal 700 10px/1 system-ui, sans-serif; text-shadow: 1px 0 0 #12141c, -1px 0 0 #12141c, 0 1px 0 #12141c, 0 -1px 0 #12141c, 0 0 4px rgba(255, 200, 60, .6); animation: pfst 2.4s ease-in-out infinite; }
+.pcard .pf > .psa { font-size: 14px; }
+.prow .pf > .psa, #mythmsg .pf > .psa { font-size: 7.5px; text-shadow: .5px 0 0 #12141c, -.5px 0 0 #12141c, 0 .5px 0 #12141c, 0 -.5px 0 #12141c; }
+@keyframes pfst { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pf > .psa { animation: none; } }
 @keyframes pfbeat { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
 @keyframes pftw { 0%, 100% { opacity: .55; transform: rotate(45deg) scale(.8); } 50% { opacity: 1; transform: rotate(45deg) scale(1.1); } }
@@ -3519,7 +3527,7 @@ function normalize(d) {
     s.quest = { day: Q.day, last: Q.last && typeof Q.last.n === "number" ? { n: Q.last.n, s: String(Q.last.n), t: Number(Q.last.t) || 0, pt: Q.last.pt == null ? -1 : Number(Q.last.pt) } : null,
       last2: Q.last2 && typeof Q.last2.n === "number" ? { n: Q.last2.n, s: String(Q.last2.n), t: Number(Q.last2.t) || 0, pt: Q.last2.pt == null ? -1 : Number(Q.last2.pt) } : null,
       list: Q.list.filter((q) => q && typeof q.id === "string").slice(0, 4).map((q) => ({ id: q.id, p: Number(q.p) || 0, run: Number(q.run) || 0,
-        keys: Array.isArray(q.keys) ? q.keys.slice(0, 20) : [], done: q.done ? 1 : 0, claimed: q.claimed ? 1 : 0, daily: q.daily ? 1 : 0 })) };
+        keys: Array.isArray(q.keys) ? q.keys.slice(0, 20) : [], done: q.done ? 1 : 0, claimed: q.claimed ? 1 : 0, daily: q.daily ? 1 : 0, x2: q.x2 && q.done ? 1 : 0 })) };
   const W = d.wk;                                                  // v1.4.2 weekly server quest: this player's part of this week (k) and last week (pk)
   if (W && typeof W === "object") s.wk = { k: typeof W.k === "string" ? W.k : "", n: Math.max(0, Number(W.n) || 0), r: Math.max(0, Number(W.r) || 0), c: Math.min(2, Math.max(0, Number(W.c) || 0)),
     pk: typeof W.pk === "string" ? W.pk : "", pn: Math.max(0, Number(W.pn) || 0), pr: Math.max(0, Number(W.pr) || 0), pc: Math.min(2, Math.max(0, Number(W.pc) || 0)) };
@@ -3860,7 +3868,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "84ff1dfec19c";                                  // filled in by build_site.py
+const BUILD = "ccc6ea3dcdc2";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -5809,7 +5817,7 @@ const QUESTS = [
 ];
 const QUEST_BY = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 const QUEST_PRISMS = { COMMON: 2, UNCOMMON: 5, RARE: 10, EPIC: 15, ANOMALY: 30, MYTHIC: 50, PRISMATIC: 100 }, DAILY_X = 3;
-const questReward = (q) => QUEST_PRISMS[QUEST_BY[q.id].d] * (q.daily ? DAILY_X : 1);
+const questReward = (q) => QUEST_PRISMS[QUEST_BY[q.id].d] * (q.daily ? DAILY_X : 1) * (q.x2 ? 2 : 1);   // x2: finished during a Farty Party (04.12.)
 const QUEST_SLOTS = [{ COMMON: 35, UNCOMMON: 30, RARE: 22, EPIC: 13 }, { COMMON: 35, UNCOMMON: 30, RARE: 22, EPIC: 13 }, { EPIC: 45, ANOMALY: 35, MYTHIC: 20, PRISMATIC: 3 }];
 // hotfix 27.11. (Nico): after the first Time Machine trip a 4th standard slot sits between #2 and #3; Epic+ stays at the bottom
 const qSlots = () => (presN() >= 1 ? [QUEST_SLOTS[0], QUEST_SLOTS[1], QUEST_SLOTS[0], QUEST_SLOTS[2]] : QUEST_SLOTS);
@@ -5975,7 +5983,7 @@ function questStep(n, total, tier, rows) {
     else if (def.k === "sum") q.p += def.f(r);
     else if (def.k === "row") { q.run = def.f(r) ? q.run + 1 : def.first ? 1 : 0; q.p = Math.max(q.p, q.run); }
     else if (def.k === "set") { const k = new Set(q.keys); for (const x of def.f(r)) k.add(x); q.keys = [...k]; q.p = k.size; }
-    if (q.p >= def.g) { q.p = def.g; q.done = 1; done.push(Object.assign({}, def, { pr: questReward(q), daily: q.daily })); }
+    if (q.p >= def.g) { q.p = def.g; q.done = 1; if (fartyLeft() > 0) q.x2 = 1; done.push(Object.assign({}, def, { pr: questReward(q), daily: q.daily })); }
   }
   Q.last2 = Q.last; Q.last = { n, s: String(n), t: r.t, pt: r.prev ? r.prev.t : -1 };   // pt (v1.6.1): tier of the roll before (Made-O in Heaven)
   return done;
@@ -6584,9 +6592,9 @@ const UPG = {
   // 1.7.1 big buff (Nico 02.12., Claude's numbers; was 0.5–5 %, −10–30 %, 30–60 s). Server allows up to 90 % / 180 s (release_v1.7.1.sql).
   ab: { n: "Armor Breaker", e: "🔨", val: [[1, 20, 40], [2, 25, 45], [3, 30, 50], [4, 35, 55], [5, 40, 60], [6, 45, 70], [7, 50, 80], [8, 55, 90], [9, 60, 100], [10, 70, 120]],
     price: [200, 300, 450, 650, 900, 1200, 1600, 2200, 3000, 4000], txt: ([c, p, t]) => `${c}% chance to decrease the enemy's armor by ${p}% for ${t} s (for everyone)` },
-  // Marty Party: chance per roll you roll yourself (normal or raid, not the Autoroller) to start a party (like a Party Potion).
+  // Marty Party: chance per roll you roll yourself (normal or raid, not the Autoroller) to start a Farty Party (04.12.: 2 min per person online, quests pay 2×).
   mp: { n: "Marty Party", e: "🪩", val: [10000, 5000, 3333, 2500, 2000, 1667, 1429, 1250, 1111, 1000], price: [250, 400, 600, 850, 1200, 1700, 2400, 3300, 4500, 6000],
-    txt: (v) => `1/${fmt(v)} chance to start a party on a roll (works outside of raids too)` },
+    txt: (v) => `1/${fmt(v)} chance to start a Farty Party on a roll (works outside of raids too)` },
   // 1.7.1 (Nico 02.12.; numbers + prices Claude's draft). Follow-Up: after you attack, it attacks again by itself once the cooldown is over, 1 time per level. Level 1–5 need Faster Rolls VI–X.
   fu: { n: "Follow-Up", e: "🔁", val: [1, 2, 3, 4, 5], price: [7500, 12500, 20000, 30000, 45000], fr: [6, 7, 8, 9, 10], need: (lv) => (state.up.fr || 0) >= UPG.fu.fr[lv], lock: (lv) => `⏩ ${ROMAN[UPG.fu.fr[lv] - 1]}`,   // Nico 02.12.: level n needs Faster Rolls VI…X
     txt: (v) => `Attacks ${v === 1 ? "1 more time" : `${v} more times`} after the cooldown` },
@@ -6688,14 +6696,15 @@ function abRoll(id) {                                                           
   setTimeout(() => { const st = $("stage"); if (st && !lowMotion()) { const a = document.createElement("div"); a.className = "brkpop"; a.textContent = `🔨 ARMOR −${p}% · ${t} s`; st.appendChild(a); setTimeout(() => a.remove(), 2200); } spSnd("clank"); updateHud(); }, 900);
   rpc("rng_raid_break", { p_token: token, p_raid: id, p_pct: p, p_secs: t }).then(({ data }) => { if (data && data.raid) setRaid(data.raid); });
 }
-/** Marty Party (upgrade): a chance on every roll you roll yourself to start a party, like a Party Potion. */
+/** Marty Party (upgrade): a chance on every roll you roll yourself to start a Farty Party (04.12.): a party for 2 min per person online
+    (adds to a running party), joining during it adds 2 min, and quests finished during it pay 2×. */
 function martyCheck() { const L = state.up.mp; if (L && Math.random() < L / 10000) martyParty(); }
 async function martyParty() {
-  const { data, error } = await rpc("rng_party_start", { p_token: token, p_req: newReq() });
+  const { data, error } = await rpc("rng_farty_start", { p_token: token, p_req: newReq() });
   if (error || !data) return;
   if (Array.isArray(data.online)) setOnline(new Set(data.online));
   setParty(data.party);
-  notify(`<span class="big">🪩</span><span class="lvt"><b>Marty Party!</b><span>Everyone online rolls twice as fast for ${mmss(partyLeft())}.</span></span>`);
+  notify(`<span class="big">💨</span><span class="lvt"><b>Farty Party!</b><span>Everyone online rolls twice as fast and quests pay 2× for ${mmss(fartyLeft())}.</span></span>`);
 }
 var raid = null, raidMode = false, raidB = null, raidBid = null;  // var: effBg() / perk() may ask before this line runs; raidB = the boss of the current raid mode
 let raidCd = { until: 0, total: 1 }, partBusy = false, raidBoard = null, raidLoot = null, lootBusy = false, summoning = false;
@@ -7744,13 +7753,18 @@ SHOP_ALL.push(...UPG_SHOP);
 // +1 min for every player who comes online during it. rng_roll halves the cooldown; perk() halves the animation.
 var party = { until: 0, by: "", n: 0, mine: false };           // var: perk() may ask before this line runs
 function partyLeft() { return party ? Math.max(0, party.until - Date.now()) : 0; }
+function fartyLeft() { return party && party.farty ? Math.max(0, Math.min(party.farty, party.until) - Date.now()) : 0; }   // 04.12. Farty Party (Marty Party upgrade)
 const mmss = (ms) => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 function setParty(p, joined) {
-  const was = partyLeft() > 0, until0 = party ? party.until : 0;
-  party = p && p.left_ms > 0 ? { until: Date.now() + Number(p.left_ms), by: String(p.by || ""), n: Number(p.n) || 1, mine: !!p.mine } : { until: 0, by: "", n: 0, mine: false };
-  if (was && partyLeft() > 0 && !party.mine && party.until - until0 > 90000)   // v1.6.1: someone stacked a Party Potion (a join adds only 1 min)
+  const was = partyLeft() > 0, until0 = party ? party.until : 0, wasF = fartyLeft() > 0, farty0 = wasF ? party.farty : 0, now = Date.now();
+  party = p && p.left_ms > 0 ? { until: now + Number(p.left_ms), by: String(p.by || ""), n: Number(p.n) || 1, mine: !!p.mine, farty: Number(p.farty_ms) > 0 ? now + Number(p.farty_ms) : 0 } : { until: 0, by: "", n: 0, mine: false, farty: 0 };
+  if (!wasF && fartyLeft() > 0 && !party.mine)
+    notify(`<span class="big">💨</span><span class="lvt"><b>${esc(pnick(party.by) || "Someone")} started a Farty Party!</b><span>Everyone online rolls twice as fast and quests pay 2×: ${mmss(fartyLeft())} left.</span>${joined ? `<span class="un">You joined: +2 min for everyone</span>` : ""}</span>`);
+  else if (wasF && fartyLeft() > 0 && !party.mine && party.farty - farty0 > 150000)   // another Farty Party on top (a join adds only 2 min)
+    notify(`<span class="big">💨</span><span class="lvt"><b>${esc(pnick(party.by) || "Someone")} made the Farty Party longer!</b><span>+${Math.round((party.farty - farty0) / 60000)} min: ${mmss(fartyLeft())} left.</span></span>`);
+  else if (was && partyLeft() > 0 && !party.mine && party.until - until0 > (wasF ? 150000 : 90000))   // v1.6.1: someone stacked a Party Potion (a join adds only 1 min, 2 in a Farty Party)
     notify(`<span class="big">🎉</span><span class="lvt"><b>${esc(pnick(party.by) || "Someone")} added a Party Potion!</b><span>+${Math.round((party.until - until0) / 60000)} min: ${mmss(partyLeft())} left.</span></span>`);
-  if (!was && partyLeft() > 0 && !party.mine)
+  else if (!was && partyLeft() > 0 && !party.mine)
     notify(`<span class="big">🎉</span><span class="lvt"><b>${esc(pnick(party.by) || "Someone")} started a party!</b><span>Everyone online rolls twice as fast: ${mmss(partyLeft())} left.</span>${joined ? `<span class="un">You joined: +1 min for everyone</span>` : ""}</span>`);
   renderStatus(); updateButton();
   if (isQS()) renderQuests();
@@ -7847,12 +7861,14 @@ const hmLeft = (ms) => { const m = Math.ceil(ms / 60000); return m < 60 ? `${m} 
 function renderStatus() {
   const el = $("statbar"); if (!el) return;
   const pl = partyLeft(), al = ready ? autoLeft() : 0, parts = [];
-  if (pl) parts.push(`<span class="sb party">🎉 <b>PARTY</b> 2× speed · ${mmss(pl)}${party.by ? ` · ${esc(pnick(party.by))}` : ""}${party.n > 1 ? ` · ${party.n} in` : ""}</span>`);
+  const fl = pl ? fartyLeft() : 0;
+  if (fl) parts.push(`<span class="sb party">💨 <b>FARTY PARTY</b> 2× speed · 2× quests · ${mmss(fl)}${party.by ? ` · ${esc(pnick(party.by))}` : ""}${party.n > 1 ? ` · ${party.n} in` : ""}</span>`);
+  else if (pl) parts.push(`<span class="sb party">🎉 <b>PARTY</b> 2× speed · ${mmss(pl)}${party.by ? ` · ${esc(pnick(party.by))}` : ""}${party.n > 1 ? ` · ${party.n} in` : ""}</span>`);
   if (al) parts.push(`<span class="sb auto">🤖 Autoroller · ${hmLeft(al)} left</span>`);
   const html = parts.join("");
   if (el.innerHTML !== html) el.innerHTML = html;
   el.hidden = !parts.length;
-  if (!pl && party.until) { party = { until: 0, by: "", n: 0, mine: false }; updateButton(); if (isQS()) renderQuests(); }
+  if (!pl && party.until) { party = { until: 0, by: "", n: 0, mine: false, farty: 0 }; updateButton(); if (isQS()) renderQuests(); }
 }
 
 /* ---------- Digit Reroller (shop): reroll one digit of your latest roll ---------- */
