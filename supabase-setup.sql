@@ -2545,3 +2545,96 @@ revoke all on function public.rng_raid_hit(text, bigint, int, numeric, int, int)
 grant execute on function public.rng_raid_hit(text, bigint, int, numeric, int, int) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Loot chance (Nico 04.12.): the base box is guaranteed at 50 raid rolls or 1 % of the boss HP in damage;
+-- below that it is a chance (the higher of rolls / 50 and damage / 1 % HP), fixed per player and boss.
+-- "Most rolls" box -> most damage. Bosses beaten before this ran keep the old rule (loot_chance = false).
+-- Only rows that pay at least one box are sent; 'part' = the base box.
+alter table public.rng_raids add column if not exists loot_chance boolean not null default false;
+alter table public.rng_raids alter column loot_chance set default true;
+update public.rng_raids set loot_chance = true where won_at is null and not loot_chance;
+
+create or replace function public.rng_raid_loot(p_token text) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare a uuid := public.rng_session(p_token);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  return coalesce((select json_agg(json_build_object('id', y.id, 'boss', y.boss, 'part', y.part, 'starter', y.starter,
+                                                     'most', y.most, 'best', y.best, 'final', y.final) order by y.id) from (
+    select x.id, x.boss, x.starter, x.most, x.best, x.final,
+      case when not x.lc then x.fought or x.starter
+           else x.fought and (('x' || substr(md5(x.id::text || ':' || a::text || ':' || x.won_at::text), 1, 8))::bit(32)::bigint / 4294967296.0)
+                < least(1.0, greatest(x.rolls / 50.0, x.dmg / greatest(1.0, 0.01 * x.hp))) end as part
+    from (
+      select r.id, r.boss, r.hp, r.won_at, r.loot_chance as lc,
+        f.account_id is not null as fought, coalesce(f.rolls, 0) as rolls, greatest(0, coalesce(f.dmg, 0)) as dmg,
+        coalesce(r.starter = a, false) as starter,
+        coalesce(a = (select g.account_id from public.rng_raid_fighters g where g.raid_id = r.id
+                      order by case when r.loot_chance then g.dmg else g.rolls end desc,
+                               case when r.loot_chance then g.rolls else g.dmg end desc limit 1), false) as most,
+        coalesce(a = (select g.account_id from public.rng_raid_fighters g where g.raid_id = r.id order by g.best_ep desc, g.best_at limit 1), false) as best,
+        coalesce(r.final_by = a, false) as final
+      from public.rng_raids r
+      left join public.rng_raid_fighters f on f.raid_id = r.id and f.account_id = a
+      where r.won_at > now() - interval '14 days' and (r.starter = a or f.account_id is not null)) x) y
+    where y.part or y.starter or y.most or y.best or y.final), '[]'::json);
+end $$;
+revoke all on function public.rng_raid_loot(text) from public;
+grant execute on function public.rng_raid_loot(text) to anon, authenticated;
+
+-- Prestige speed in raids (04.12., Nico): levels 90–100 take 0.1 s off the raid cooldown each (max −1 s; Faster Rolls X → 1.5 s).
+create or replace function public.rng_raid_roll(p_token text, p_ver int default null, p_rev int default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  sv jsonb;
+  fr int; mr int; xp numeric; pr int; lv int;
+  cd numeric;
+  nxt timestamptz;
+  k int;
+  u numeric;
+  e numeric;
+  pi json;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if p_ver < (select min_ver from public.rng_meta) then raise exception 'update_required'; end if;
+  sv := (select data from public.rng_saves where account_id = a);
+  if p_rev < coalesce((sv ->> 'rev')::int, 0) then return json_build_object('ok', false, 'stale', true); end if;
+  if not coalesce((select r.spawned_at is not null and r.won_at is null and now() < r.ends_at
+                   from public.rng_raids r where r.wk = public.rng_wk() order by r.id desc limit 1), false) then
+    return json_build_object('ok', false, 'over', true, 'raid', public.rng_raid_info(a));
+  end if;
+  pi := public.rng_party_info(a);
+  nxt := (select next_raid_at from public.rng_accounts where id = a);
+  if nxt > now() then
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  fr := least(10, greatest(0, coalesce((sv -> 'up' ->> 'fr')::int, 0)));
+  mr := least(15, greatest(0, coalesce((sv -> 'up' ->> 'mr')::int, 0)));
+  cd := 10 - (array[0, 1, 1.5, 2, 2.5, 3.5, 4, 4.5, 5, 6, 7.5])[fr + 1];           -- Faster Rolls I–X
+  -- 04.12. (Nico): levels 90–100 take 0.1 s off each (same level math as rng_roll; client presCut)
+  xp := case when jsonb_typeof(sv -> 'xp') = 'number' then (sv ->> 'xp')::numeric else 0 end;
+  pr := case when jsonb_typeof(sv -> 'pres') = 'number' then least(10, greatest(0, floor((sv ->> 'pres')::numeric)::int)) else 0 end;
+  lv := (select count(*) from unnest(array[22100000, 118000000, 312000000, 333000000, 356000000, 380000000, 406000000, 433000000,
+                                           463000000, 495000000, 529000000, 565000000, 604000000]) t where xp >= t);
+  lv := (array[1, 50, 75, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100])[lv + 1];
+  lv := least(lv, 90 + pr);
+  if pr > 0 then lv := greatest(lv, 89 + pr); end if;
+  cd := cd - 0.1 * least(10, greatest(0, lv - 89));
+  -- Overclock I + II: normal rolls only (Nico 30.11.)
+  if coalesce((select party_until > now() from public.rng_meta), false) then cd := cd / 2; end if;   -- Party Potion
+  update public.rng_accounts set next_raid_at = now() + make_interval(secs => cd) where id = a and next_raid_at <= now();
+  if not found then
+    nxt := (select next_raid_at from public.rng_accounts where id = a);
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  -- More Rolls I–XV (1.7.1, Nico 02.12.): average rolls per level, later levels give more; 2.25 = 2 rolls + 25 % for a 3rd
+  u := random();
+  e := (array[1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.65, 1.8, 2, 2.25, 2.5, 2.75, 3, 3.33, 3.67, 4])[mr + 1];
+  k := floor(e)::int + (u < e - floor(e))::int;
+  return json_build_object('ok', true,
+    'numbers', (select json_agg(floor(random() * 1000001)::int) from generate_series(1, k)),
+    'wait_ms', ceil(cd * 1000), 'party', pi -> 'party', 'joined', pi -> 'joined');
+end $$;
+revoke all on function public.rng_raid_roll(text, int, int) from public;
+grant execute on function public.rng_raid_roll(text, int, int) to anon, authenticated;

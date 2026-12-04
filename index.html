@@ -3237,6 +3237,9 @@ const PERKS = [
 ];
 /** Normal-roll cooldown (ms) by highest level reached. Must match rng_roll (release_v1.6.0.sql). */
 const lvCd = (L) => (L >= 100 ? 6250 : L >= 90 ? 8250 - 100 * (L - 89) : L >= 75 ? 8250 : L >= 50 ? 9000 : 10000);
+// 04.12. (Nico): levels 90–100 take 0.1 s off cooldown AND animation each, normal and raid rolls (raid cooldown: rng_raid_roll).
+const presCut = (L) => 100 * Math.min(10, Math.max(0, L - 89));
+const animT = (p) => (p.spin + 6 * p.lock) * ANIM_MS + p.pause + 5020 * p.reveal;   // typical roll (6 digits; 9.05 / 8.0 / 7.0 / 6.0 s per PERKS row)
 const PERK_OC = { spin: 10, lock: 5, pause: 150, reveal: 0.62 };      // Overclock animation on top of Faster rolls III
 // Overclock (shop): the next tier's animation and −1 s cooldown (fastest: 6.75 s). Party Potion (shop): everything takes half the time.
 // The cooldowns must match rng_roll in setup.sql (v1.4.0 block).
@@ -3248,7 +3251,9 @@ function perk() {
   const oc = !raidMode && state && state.shop;                                                   // v1.6.2 (Nico 30.11.): Overclock I + II only on normal rolls
   let p = oc && state.shop.oc ? { ...(PERKS[i + 1] || PERK_OC), cd: cd - 1000 } : { ...PERKS[i], cd };
   if (oc && state.shop.oc2) p.cd -= 1000;                                        // v1.6.2 Overclock II: another −1 s cooldown
-  if (typeof partyLeft === "function" && partyLeft() > 0) p = { cd: Math.round(p.cd / 2), spin: Math.ceil(p.spin / 2), lock: Math.ceil(p.lock / 2), pause: Math.round(p.pause / 2), reveal: p.reveal / 2 };
+  const cut = presCut(L);                                                          // 04.12.: −0.1 s animation per level 90–100 (cooldown: lvCd / server)
+  if (cut) { const f = Math.max(0.3, (animT(p) - cut) / animT(p)); p.ms = ANIM_MS * f; p.pause = Math.round(p.pause * f); p.reveal *= f; }
+  if (typeof partyLeft === "function" && partyLeft() > 0) p = { cd: Math.round(p.cd / 2), ms: p.ms, spin: Math.ceil(p.spin / 2), lock: Math.ceil(p.lock / 2), pause: Math.round(p.pause / 2), reveal: p.reveal / 2 };
   return p;
 }
 const AVATARS = [
@@ -3855,7 +3860,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "03ef052fd46c";                                  // filled in by build_site.py
+const BUILD = "84ff1dfec19c";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -5556,7 +5561,7 @@ function renderSettings0() {
   }).join("");
   $("set-perks").innerHTML = PERKS.slice(1, -1).map((p) => `<li class="${L >= p.lv ? "on" : ""}"><span class="pk">${L >= p.lv ? "ACTIVE" : `LV ${p.lv}`}</span>` +
     `<span><b>${esc(p.name)}</b> · ${esc(p.text)}</span></li>`).join("") +
-    `<li class="${L >= 90 ? "on" : ""}"><span class="pk">${L >= 90 ? `${Math.min(10, L - 89)}/10` : "LV 90"}</span><span><b>Levels 90–99</b> · −0.1 s cooldown each</span></li>` +
+    `<li class="${L >= 90 ? "on" : ""}"><span class="pk">${L >= 90 ? `${Math.min(10, L - 89)}/10` : "LV 90"}</span><span><b>Levels 90–99</b> · −0.1 s cooldown + animation each, raids too</span></li>` +
     [PERKS[PERKS.length - 1]].map((p) => `<li class="${L >= p.lv ? "on" : ""}"><span class="pk">${L >= p.lv ? "ACTIVE" : `LV ${p.lv}`}</span><span><b>${esc(p.name)}</b> · ${esc(p.text)}</span></li>`).join("") +
     `<li class="${state.shop.oc ? "on" : ""}"><span class="pk">${state.shop.oc ? "ACTIVE" : "SHOP"}</span><span><b>Overclock I</b> · −1 s animation, −1 s cooldown</span></li>` +
     `<li class="${state.shop.oc2 ? "on" : ""}"><span class="pk">${state.shop.oc2 ? "ACTIVE" : "SHOP"}</span><span><b>Overclock II</b> · −1 s cooldown</span></li>`;
@@ -5629,7 +5634,7 @@ function showLevelUp(to, from) {
   const un = [];
   const seen = peakOf(1, presN());
   for (let L = Math.max((from || to - 1) + 1, seen + 1); L <= to; L++) {
-    if (L >= 90 && L <= 99) un.push("−0.1 s cooldown", ...(presN() ? [`${PFR[L - 90]} Frame`] : []));      // v1.6 prestige levels
+    if (L >= 90 && L <= 99) un.push("−0.1 s cooldown + animation", ...(presN() ? [`${PFR[L - 90]} Frame`] : []));      // v1.6 prestige levels
     for (const a of AVATARS) if (a.lv === L) un.push(a.name);
     for (const s of SKINS) if (s.lv === L) un.push(`${s.name} button`);
     for (const n of NAME_STYLES) if (n.lv === L) un.push(`${n.name} name`);
@@ -6842,7 +6847,7 @@ async function fetchLoot() {
   raidLoot = data.filter((x) => !state.raid.got.includes(Number(x.id)));
   if (view === "quests") renderQuests(); else markQuestDot();
 }
-const lootBoxes = (x) => 1 + (x.starter ? 1 : 0) + (x.most ? 1 : 0) + (x.best ? 1 : 0) + (x.final ? 1 : 0);
+const lootBoxes = (x) => (x.part === false ? 0 : 1) + (x.starter ? 1 : 0) + (x.most ? 1 : 0) + (x.best ? 1 : 0) + (x.final ? 1 : 0);
 const goldLoot = (x) => x.boss === "bosco";                     // v1.6.1: Bosco pays in golden boxes
 const webLoot = (x) => x.boss === "spider";                     // v1.6.2: the spider pays in web boxes
 const blingLoot = (x) => x.boss === "bling";                    // v1.7: the Bling Brothers pay in bling boxes
@@ -7166,9 +7171,9 @@ async function raidRoll(fu = false) {
 function raidTiming(r, cd) {
   const P = perk(), rows = r.rows, sc = rows.filter((x) => x.counted).length;
   const rev = Math.min(REVEAL_BUDGET_MS, sc * REVEAL_MS + (rows.length - sc) * REVEAL_DIM_MS) * P.reveal * (r.prism || r.tier === "TRASH" ? 0.35 : 1);
-  const nat = (P.spin + P.lock * String(r.n).length) * ANIM_MS + P.pause + rev;
+  const ms = P.ms || ANIM_MS, nat = (P.spin + P.lock * String(r.n).length) * ms + P.pause + rev;
   const k = Math.min(1, Math.max(300, (Number(cd) || 10000) - 200) / nat);
-  return { ...P, ms: ANIM_MS * k, pause: Math.round(P.pause * k), reveal: P.reveal * k };
+  return { ...P, ms: ms * k, pause: Math.round(P.pause * k), reveal: P.reveal * k };
 }
 /** Damage to the server: 1.7.1 one hit per More Rolls roll, sent one after another. */
 async function raidHits(id, all) { for (const r of all) await raidHit(id, r.n, r.total, r.h.dmg, r.h.bro); }
@@ -7700,7 +7705,7 @@ function lootHTML() {
   const L = raidLoot || [], cnt = (f) => L.reduce((a, x) => a + (f(x) ? lootBoxes(x) : 0), 0);
   const n = cnt((x) => !goldLoot(x) && !webLoot(x) && !blingLoot(x)), g = cnt(goldLoot), w = cnt(webLoot), l = cnt(blingLoot), box = state.raid.box, gbox = state.raid.gbox, wbox = state.raid.wbox, lbox = state.raid.blbox;
   if (!n && !g && !w && !l && !box && !gbox && !wbox && !lbox) return "";
-  const why = L.flatMap((x) => [x.starter && "starter", x.most && "most rolls", x.best && "best roll", x.final && "final hit"].filter(Boolean));
+  const why = L.flatMap((x) => [x.starter && "starter", x.most && "most damage", x.best && "best roll", x.final && "final hit"].filter(Boolean));
   const has = (a, b, c, d) => [a ? `${a} 🎁` : "", b ? `${b} ${GBOX_ICO}` : "", c ? `${c} ${WBOX_ICO}` : "", d ? `${d} ${BLBOX_ICO}` : ""].filter(Boolean).join(" + ");
   return `<div class="wq lootcard${l || lbox ? " bling" : w || wbox ? " web" : g || gbox ? " gold" : ""}"><div class="qtop"><span class="qe">🎁</span><span class="qt">Loot boxes<small>${n || g || w || l ? `${n + g + w + l} to claim${why.length ? ` · ${why.join(", ")}` : ""}` : `${box + gbox + wbox + lbox} unopened`}</small></span></div>` +
     `<div class="qfoot"><span></span>${n || g || w || l ? `<button class="btn2 small qclaim" data-raid="claim">Claim ${has(n, g, w, l)}</button>`
