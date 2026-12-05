@@ -3868,7 +3868,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "4feaa682d7eb";                                  // filled in by build_site.py
+const BUILD = "5c7eb7c2f7eb";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -7481,6 +7481,12 @@ function blOffNow(k) {
   const a = blStretch(Math.max(blOff.at, Number(raid.spawned) || 0)), b = blStretch(now);   // blStretch(now) last: blMemo stays at now
   return a === b;
 }
+/** 05.12. (Nico): 🚫 after the front brother's name in the raid bar while his trick is off (shared). */
+function blOffTag() {
+  const e = document.querySelector("#raidhud.bling .rh-t b"); if (!e) return;
+  const k = blFront(), t = BL_BRO[k].hud + (blOffNow(k) ? " 🚫" : "");
+  if (e.textContent !== t) e.textContent = t;
+}
 var blOnce = false;                                               // 05.12. (Nico): set when a trick fired this attack (reset per attack in the raid roll)
 /** A scored attack on the brothers (raidHitOf). */
 function blHit(n, tier, total, w) {
@@ -7594,6 +7600,7 @@ function blPaint() {
 let blFr = -1, blFrRaid = 0;
 setInterval(() => {                                              // the brothers switch places
   if (!ready || !blOn() || !raidHere() || summoning || document.hidden) return;
+  blOffTag();
   const k = blFront();
   if (blFrRaid !== raid.id) { blFrRaid = raid.id; blFr = k; return; }
   if (k === blFr) return;
@@ -7636,7 +7643,7 @@ function blHud(h) {
     h.innerHTML = `<span class="rh-bl">${blStageHTML("hud")}<i class="rh-ch"></i></span><div class="rh-m"><div class="rh-t"><b></b><span></span></div>` +
       `<div class="blseg">${BL_BRO.map((B, i) => `<i class="b${B.k}" data-bk="${i}"><u></u></i>`).join("")}</div><div class="rh-hp"></div></div><button class="btn2 small" data-raid="leave">Leave</button>`;
   }
-  h.querySelector(".rh-t b").textContent = BL_BRO[k].hud;
+  blOffTag();
   h.querySelector(".rh-t span").innerHTML = `<em class="rh-ar${brkPct() ? " brk" : ""}">${brkPct() ? "🔨" : "🛡️"}${A}</em>`;
   h.querySelector(".rh-hp").textContent = `${fmt(blLeft(k))} HP`;
   const c = h.querySelector(".rh-ch"); c.hidden = !(ch > 0); if (ch > 0) c.innerHTML = `${CHIP_ICO}${fmt(ch)}`;
