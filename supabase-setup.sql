@@ -2752,3 +2752,68 @@ revoke all on function public.rng_raid_hit(text, bigint, int, numeric, int, int)
 grant execute on function public.rng_raid_hit(text, bigint, int, numeric, int, int) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- 05.12. Armor Breaker stacks (Nico): breaks from different players multiply (30 % + 30 % → 51 % off), each with its own timer;
+--   a player's new break replaces their own. Total capped at 90 %. rng_raids.brks = [{a, p, u (ms)}]; raid info 'brks' = [[pct, ms left, uid]].
+--   brk / brk_ms still sent (combined %, time to the first one running out) for open old pages. Safe to run twice.
+alter table public.rng_raids add column if not exists brks jsonb not null default '[]'::jsonb;
+
+create or replace function public.rng_raid_info(a uuid) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare rid bigint := (select id from public.rng_raids where wk = public.rng_wk() order by id desc limit 1);
+  n numeric := floor(extract(epoch from now()) * 1000);
+begin
+  if rid is null then return null; end if;
+  return (select json_build_object(
+    'id', r.id, 'boss', r.boss, 'hp', r.hp, 'dmg', r.dmg,
+    'parts', coalesce((select json_agg(p.part order by p.at) from public.rng_raid_parts p where p.raid_id = r.id), '[]'::json),
+    'found', coalesce((select json_object_agg(p.part, json_build_object('by', ac.display, 'uid', p.account_id)) from public.rng_raid_parts p
+                       left join public.rng_accounts ac on ac.id = p.account_id where p.raid_id = r.id), '{}'::json),
+    'fight', r.spawned_at is not null and r.won_at is null and now() < r.ends_at,
+    'spawned', case when r.spawned_at is null then null else floor(extract(epoch from r.spawned_at) * 1000) end,
+    'ends', case when r.ends_at is null then null else floor(extract(epoch from r.ends_at) * 1000) end,
+    'won', r.won_at is not null,
+    'giant', r.giant_at is not null,
+    'bro', case when r.boss = 'bling' then to_json(coalesce(r.bro, array[0, 0, 0])) else null end,
+    'brk', case when r.brk_until > now() then r.brk_pct else 0 end,
+    'brk_ms', case when r.brk_until > now() then ceil(extract(epoch from r.brk_until - now()) * 1000) else 0 end,
+    'brks', coalesce((select json_agg(json_build_array((e->>'p')::int, ceil((e->>'u')::numeric - n), e->>'a'))
+                      from jsonb_array_elements(r.brks) e where (e->>'u')::numeric > n), '[]'::json),
+    'starter', (select display from public.rng_accounts where id = r.starter),
+    'beaten', (select count(*) from public.rng_raids x where x.wk = r.wk and x.won_at is not null),
+    'beaten_b', (select count(*) from public.rng_raids x where x.wk = r.wk and x.won_at is not null and x.boss = 'bosco'),
+    'beaten_s', (select count(*) from public.rng_raids x where x.wk = r.wk and x.won_at is not null and x.boss = 'spider'),
+    'beaten_l', (select count(*) from public.rng_raids x where x.wk = r.wk and x.won_at is not null and x.boss = 'bling'),
+    'next', public.rng_raid_next(r.wk),
+    'mine', (select json_build_object('rolls', f.rolls, 'dmg', f.dmg) from public.rng_raid_fighters f where f.raid_id = r.id and f.account_id = a))
+    from public.rng_raids r where r.id = rid);
+end $$;
+revoke all on function public.rng_raid_info(uuid) from public, anon, authenticated;
+
+
+create or replace function public.rng_raid_break(p_token text, p_raid bigint, p_pct int, p_secs int) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  p int := least(90, greatest(1, coalesce(p_pct, 0)));
+  t int := least(180, greatest(1, coalesce(p_secs, 0)));
+  n numeric := floor(extract(epoch from now()) * 1000);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform 1 from public.rng_raids where id = p_raid for update;
+  if not coalesce((select spawned_at is not null and won_at is null and now() < ends_at from public.rng_raids where id = p_raid), false) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));
+  end if;
+  update public.rng_raids set brks = coalesce((select jsonb_agg(e) from jsonb_array_elements(brks) e where (e->>'u')::numeric > n and e->>'a' <> a::text), '[]'::jsonb)
+      || jsonb_build_array(jsonb_build_object('a', a::text, 'p', p, 'u', n + t * 1000))
+    where id = p_raid;
+  update public.rng_raids set
+      brk_pct = least(90, round(100 * (1 - (select exp(sum(ln(1 - (e->>'p')::numeric / 100))) from jsonb_array_elements(brks) e))))::int,
+      brk_until = now() + make_interval(secs => ((select min((e->>'u')::numeric) from jsonb_array_elements(brks) e) - n) / 1000.0)
+    where id = p_raid;
+  return json_build_object('ok', true, 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_break(text, bigint, int, int) from public;
+grant execute on function public.rng_raid_break(text, bigint, int, int) to anon, authenticated;
+
+notify pgrst, 'reload schema';

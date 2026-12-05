@@ -3868,7 +3868,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "5c7eb7c2f7eb";                                  // filled in by build_site.py
+const BUILD = "a82d295d80ec";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -6683,14 +6683,29 @@ const SP_X = 2, SP_ARMOR = [4, 16], MASSIVE = 150;   // 1.7.1 (Nico 02.12.): arm
 const spGiant = () => !!raid && raid.boss === "spider" && (!!raid.giant || 5 * raidHP() <= raid.hp);
 const armorBase = () => { const B = (raidMode && raidB) || bossOf(raid); return B.id === "spider" ? SP_ARMOR[spGiant() ? 1 : 0] : B.id === "bling" ? BL_ARM[blFront()] * blUp().length : 0; };   // v1.7: 9 per brother standing
 // v1.6.2 Armor Breaker (upgrade): the armor of this raid is down by pct % until `until` for everyone (server rng_raid_break / raid info brk + brk_ms)
-let raidBrk = { id: 0, pct: 0, until: 0 }, brkTimer = 0;
-const brkPct = () => (raid && raidBrk.id === raid.id && Date.now() < raidBrk.until ? raidBrk.pct : 0);
-const raidArmor = () => { const A = armorBase(), b = brkPct(); return b ? Math.round(A * (1 - b / 100)) : A; };
-function setBrk(id, pct, ms) {
+// 05.12. (Nico): breaks from different players stack (multiply), each with its own timer; your new break replaces your own. Total max 90 %.
+let raidBrk = { id: 0, list: [] }, brkTimer = 0;                                    // list: { who, pct, until, loc (ms, own break not yet confirmed) }
+const brkMul = () => { if (!raid || raidBrk.id !== raid.id) return 1; const now = Date.now(); let m = 1; for (const b of raidBrk.list) if (now < b.until) m *= 1 - b.pct / 100; return Math.max(0.1, m); };
+const brkPct = () => Math.round(100 * (1 - brkMul()));
+const raidArmor = () => { const A = armorBase(), m = brkMul(); return m < 1 ? Math.round(A * m) : A; };
+function brkWake() {                                                                // redraw when the next break runs out
+  clearTimeout(brkTimer); const now = Date.now(), next = Math.min(...raidBrk.list.map((b) => b.until).filter((u) => u > now));
+  if (next < Infinity) brkTimer = setTimeout(() => { if (raidMode) updateHud(); if (view === "quests") renderQuests(); brkWake(); }, next - now + 100);
+}
+function setBrk(id, pct, ms, who = String(uid)) {
   if (!(pct > 0 && ms > 0)) return;
-  if (raidBrk.id === id && brkPct() > pct) return;                                   // a stronger one is still on
-  raidBrk = { id, pct, until: Date.now() + ms };
-  clearTimeout(brkTimer); brkTimer = setTimeout(() => { if (raidMode) updateHud(); if (view === "quests") renderQuests(); }, ms + 100);
+  if (raidBrk.id !== id) raidBrk = { id, list: [] };
+  const now = Date.now();
+  raidBrk.list = raidBrk.list.filter((b) => b.who !== who && b.until > now).concat({ who, pct, until: now + ms, loc: who === String(uid) ? now : 0 });
+  brkWake();
+}
+/** The server's list (raid info brks: [pct, ms left, uid]); keeps your own break for a few seconds if the answer is older than it. */
+function setBrkList(id, L) {
+  const now = Date.now(), me = String(uid);
+  const mine = raidBrk.id === id ? raidBrk.list.find((b) => b.who === me && b.loc && now - b.loc < 5000 && b.until > now) : null;
+  raidBrk = { id, list: L.map(([p, ms, u]) => ({ who: String(u), pct: Number(p) || 0, until: now + (Number(ms) || 0), loc: 0 })).filter((b) => b.pct > 0 && b.until > now) };
+  if (mine && !raidBrk.list.some((b) => b.who === me && b.until >= mine.until - 5000)) raidBrk.list = raidBrk.list.filter((b) => b.who !== me).concat(mine);
+  brkWake();
 }
 function abRoll(id) {                                                                // after an attack: maybe break the armor
   const L = state.up.ab; if (!L || !armorBase()) return;
@@ -6840,7 +6855,8 @@ function setRaid(info) {
   const was = raid;
   raid = info && typeof info === "object" ? { ...info, parts: Array.isArray(info.parts) ? info.parts : [], hp: Number(info.hp) || 1, dmg: Number(info.dmg) || 0, ends: Number(info.ends) || 0 } : null;
   if (raid && was && was.id === raid.id && was.giant) raid.giant = true;
-  if (raid && raid.brk > 0 && raid.brk_ms > 0) setBrk(raid.id, Number(raid.brk), Number(raid.brk_ms));   // v1.6.2 Armor Breaker (someone's)   // v1.6.2: once giant, always giant (an older answer can't shrink it)
+  if (raid && Array.isArray(raid.brks)) setBrkList(raid.id, raid.brks);                                  // 05.12.: stacking Armor Breaker
+  else if (raid && raid.brk > 0 && raid.brk_ms > 0) setBrk(raid.id, Number(raid.brk), Number(raid.brk_ms), "srv");   // v1.6.2 Armor Breaker (old server)   // v1.6.2: once giant, always giant (an older answer can't shrink it)
   if (ready && raid && raid.fight && state.raid.seen !== raid.id) { state.raid.seen = raid.id; if (spGiant()) state.raid.gs = raid.id; scheduleSave(); summonSeq(); }
   else if (ready && raid && raid.fight && spGiant() && state.raid.gs !== raid.id) { state.raid.gs = raid.id; scheduleSave(); giantSeq(); }   // v1.6.2: the spider turns giant (once per raid)
   if (raid && raid.boss === "spider" && spGiant()) raid.giant = true;
