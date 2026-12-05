@@ -3330,7 +3330,7 @@ const CHIP_TIERS = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99];        // the le
 const SET_HELL = ["bg:hell", "skin:hell", "ds:hell", "frame:gibbler"], SET_CASINO = ["bg:casino", "skin:casino", "ds:casino", "name:casino", "frame:casino"];
 const SET_WEB = ["bg:web", "skin:web", "ds:web", "name:web", "frame:web"];   // v1.6.2 spider loot
 const SET_BLING = ["bg:bling", "skin:bling", "ds:bling", "name:bling", "frame:bling"];   // v1.7 Bling Brothers loot
-const upCount = () => ["w", "mr", "fr", "ar", "pf", "xb", "xc", "ab", "mp", "fu", "pn", "xn", "sr"].reduce((t, k) => t + (state.up[k] || 0), 0);
+const upCount = () => ["w", "mr", "fr", "ar", "pf", "xb", "xc", "ab", "ch", "cd", "mp", "fu", "pn", "xn", "sr"].reduce((t, k) => t + (state.up[k] || 0), 0);
 const gibParts = () => Math.max(0, state.raid.parts - state.raid.tre - state.raid.sp - state.raid.bl);   // parts counts Gibbler parts + Bosco treasures + spider parts (v1.6.2) + bling (v1.7)
 const ACH = [
   { id: "GIBBLER", e: "👹", n: "Spawn The Gibbler", d: "You woke the beast", xp: 6666666, pr: 1666, need: 6, unit: "", hidden: 1, named: 1, av: "catdemon", have: () => state.feats.gb || 0 },   // v1.4.2: Fosh? on + Evil Flob / Eepy Baby, tap a Devil badge on 6 rolls; the name shows while hidden
@@ -3379,7 +3379,7 @@ const ACH = [
   { id: "UP_MOBILE", e: "🏎️", n: "Vroom Vroom", d: "Get the Boscomobile", xp: 5000000, need: 8, unit: "", have: () => state.up.w || 0 },
   { id: "UP_10", e: "🔧", n: "Tinkerer", d: "Buy 10 upgrades", xp: 250000, need: 10, unit: "upgrades", have: () => upCount() },
   { id: "UP_25", e: "🛠️", n: "Mechanic", d: "Buy 25 upgrades", xp: 1500000, need: 25, unit: "upgrades", have: () => upCount() },
-  { id: "UP_ALL", e: "🏁", n: "Nothing Left to Buy", d: "Buy all 118 upgrades", xp: 15000000, need: 118, unit: "upgrades", have: () => upCount() },
+  { id: "UP_ALL", e: "🏁", n: "Nothing Left to Buy", d: "Buy all 138 upgrades", xp: 15000000, need: 138, unit: "upgrades", have: () => upCount() },
   ...[["⏳", "Time Traveler", 250], ["🔁", "Back Again", 250], ["🐿️", "Groundhog Day", 250], ["➰", "Loophole", 250], ["🌀", "Paradox", 500], ["🦋", "Butterfly Effect", 500],
     ["🧳", "Timeline Tourist", 500], ["🔮", "Chronomancer", 500], ["⌛", "Out of Time", 500], ["♾️", "End of Time", 1000]].map(([e, n, pr], i) =>
     ({ id: `TM_${i + 1}`, e, n, d: i ? `Use the Time Machine ${i + 1} times` : "Use the Time Machine", xp: 0, pr, need: i + 1, unit: "", have: () => presN() })),
@@ -3476,7 +3476,7 @@ function emptyPeriod(key) { return { key, rolls: 0, rdr: 0, total_ep: 0, highsco
 function emptyState() { return { version: 2, rev: 0, xp: 0, xp_found: [], cos: { avatar: "", skin: "default", name: "plain", bg: "midnight", ds: "classic", frame: "" },
   ach: {}, feats: { wins: 0, win_streak: 0, worst: 0, mm: 0, zh: 0, cap: 0, six: 0, nice: 0, gb: 0, gbr: 0, bc: 0, bcr: 0, rx: 0, rxs: [], qc: 0, tc: { EPIC: 0, ANOMALY: 0, MYTHIC: 0 }, from: 0 }, streak: { last: "", cur: 0, best: 0 }, lows: [], rolls: 0, total_ep: 0, highscores: [], badge_counts: {}, tier_counts: {}, recent: [],
   prisms: 0, prisms_total: 0, quest: { day: "", list: [], last: null, last2: null }, wk: { k: "", n: 0, r: 0, c: 0, pk: "", pn: 0, pr: 0, pc: 0 }, shop: { boost: 0, shield: 0, swaps: 0, reroll: 0, fosh: 0, coin: 0, oc: 0, auto: 0, stick: 0, btm: 0, sfx: 0, mus: 0, oc2: 0, mrx: 0 }, owned: [], gifts: [],
-  pres: 0, up: { w: 0, mr: 0, fr: 0, ar: 0, pf: 0, xb: 0, xc: 0, ab: 0, mp: 0, fu: 0, pn: 0, xn: 0, sr: 0 }, inv: { boost: 0, party: 0, auto: 0, autoxl: 0, reroll: 0, chip: 0 }, raid: { got: [], box: 0, gbox: 0, opened: 0, seen: 0, rolls: 0, parts: 0, chip: 0, tre: 0, gop: 0, gw: 0, bw: 0, fin: 0, jack: 0, tc: {}, ep: 0, best: null,
+  pres: 0, up: { w: 0, mr: 0, fr: 0, ar: 0, pf: 0, xb: 0, xc: 0, ab: 0, ch: 0, cd: 0, mp: 0, fu: 0, pn: 0, xn: 0, sr: 0 }, inv: { boost: 0, party: 0, auto: 0, autoxl: 0, reroll: 0, chip: 0 }, raid: { got: [], box: 0, gbox: 0, opened: 0, seen: 0, rolls: 0, parts: 0, chip: 0, tre: 0, gop: 0, gw: 0, bw: 0, fin: 0, jack: 0, tc: {}, ep: 0, best: null,
     wbox: 0, wop: 0, sp: 0, sw: 0, blk: 0, gh: 0, mas: 0, gs: 0, abk: 0,   // v1.6.2 spider: web boxes, parts, wins, blocked / giant / massive hits, giant seen
     blbox: 0, blop: 0, bl: 0, lw: 0, ko: 0, scr: 0, tax: 0, stun: 0, blt: null },   // v1.7 Bling Brothers: bling boxes, bling found, wins, knockouts, dizzled, tax paid, stunned, tax to pay back {id, n, paid}
   day: emptyPeriod(periodKey("day")), month: emptyPeriod(periodKey("month")) }; }
@@ -3539,7 +3539,7 @@ function normalize(d) {
   s.gifts = Array.isArray(d.gifts) ? d.gifts.filter((x) => typeof x === "string").slice(0, 50) : [];   // claimed owner gifts (GIFTS ids)
   const int = (v, max) => Math.min(max, Math.max(0, Math.floor(Number(v) || 0)));     // v1.6 upgrades, loot items, raid
   if (d.up && typeof d.up === "object") s.up = { w: int(d.up.w, 10), mr: int(d.up.mr, 15), fr: int(d.up.fr, 10), ar: int(d.up.ar, 10), pf: int(d.up.pf, 10),
-    xb: int(d.up.xb, 10), xc: int(d.up.xc, 5), ab: int(d.up.ab, 10), mp: int(d.up.mp, 10), fu: int(d.up.fu, 5), pn: int(d.up.pn, 10), xn: int(d.up.xn, 10), sr: int(d.up.sr, 3) };   // 1.7.1: Follow-Up, Prism Farmer + XP Cap (normal), Multitasking   // v1.6.2: XP Boost, XP Cap, Armor Breaker, Marty Party
+    xb: int(d.up.xb, 10), xc: int(d.up.xc, 5), ab: int(d.up.ab, 10), ch: int(d.up.ch, 10), cd: int(d.up.cd, 10), mp: int(d.up.mp, 10), fu: int(d.up.fu, 5), pn: int(d.up.pn, 10), xn: int(d.up.xn, 10), sr: int(d.up.sr, 3) };   // 1.7.1: Follow-Up, Prism Farmer + XP Cap (normal), Multitasking   // v1.6.2: XP Boost, XP Cap, Armor Breaker, Marty Party
   s.pres = int(d.pres, 10);                                                     // v1.6 Time Machine uses
   if (s.shop.stick && !s.up.w) s.up.w = 1;                                         // the v1.5 Stick is weapon 1
   if (d.inv && typeof d.inv === "object") for (const k of Object.keys(s.inv)) s.inv[k] = int(d.inv[k], 1e6);
@@ -3868,7 +3868,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "059a60ee61eb";                                  // filled in by build_site.py
+const BUILD = "cc909c5bd843";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -4730,7 +4730,7 @@ function renderStage() {
     const parts = [`top ${top < 1 ? top.toFixed(2) : top.toFixed(1)}% of all possible rolls`];
     if (result.raid) parts[0] = raidLine(result.raid);                    // v1.6.1: Bosco's 7s, jackpots, steals, Lucky Chip
     sub = esc(parts[0]) + (result.note ? `<br><span class="hs">${esc(result.note)}</span>` : "") + (result.more ? `<span class="mrl">${result.more.map((m) =>   // 1.7.1: the other More Rolls rolls
-      `<span class="mrc" style="--tc:${m.prism ? "#c4a5ff" : cvar(m.tier)}"><b>${m.n}</b>${m.prism ? "PRISMATIC" : m.tier} · +${fmt(m.xp)} XP${m.nw ? ` · ${m.nw} NEW` : ""} · ${m.dmg < 0 ? `💚 +${fmt(-m.dmg)}` : `⚔️ ${fmt(m.dmg)}`}</span>`).join("")}</span>` : "");
+      `<span class="mrc" style="--tc:${m.prism ? "#c4a5ff" : cvar(m.tier)}"><b>${m.n}</b>${m.prism ? "PRISMATIC" : m.tier} · +${fmt(m.xp)} XP${m.nw ? ` · ${m.nw} NEW` : ""} · ${m.dmg < 0 ? `💚 +${fmt(-m.dmg)}` : `${m.hit && m.hit.cr ? "💥" : "⚔️"} ${fmt(m.dmg)}`}</span>`).join("")}</span>` : "");
   }
   body.innerHTML = `<div class="tierline">${tierline}</div><div class="ep">${fmt(ep)}<span>EP</span></div>${phase === "done" && result.xp ? `<div class="xpline"><span class="xpdrop${result.bonus || result.capped || result.boost ? " bonus" : ""}">+${fmt(result.xp)} XP${result.boost ? ` · ${BOOST_X}× boost` : ""}${result.capped ? " · max per roll" : result.bonus ? ` · ${result.firstXp.size} badge bonus${result.firstXp.size === 1 ? "" : "es"}` : ""}</span></div>` : ""}<div class="sub">${sub}</div>`;
 }
@@ -6592,6 +6592,9 @@ const UPG = {
   // 1.7.1 big buff (Nico 02.12., Claude's numbers; was 0.5–5 %, −10–30 %, 30–60 s). Server allows up to 90 % / 180 s (release_v1.7.1.sql).
   ab: { n: "Armor Breaker", e: "🔨", val: [[1, 20, 40], [2, 25, 45], [3, 30, 50], [4, 35, 55], [5, 40, 60], [6, 45, 70], [7, 50, 80], [8, 55, 90], [9, 60, 100], [10, 70, 120]],
     price: [200, 300, 450, 650, 900, 1200, 1600, 2200, 3000, 4000], txt: ([c, p, t]) => `${c}% chance to decrease the enemy's armor by ${p}% for ${t} s (for everyone)` },
+  // 05.12. Critical Hit + Critical Damage (Nico's numbers 26.11., prices Claude's): every More Rolls roll can crit; only damage, never heals/steals. Crits +100 % without Critical Damage.
+  ch: { n: "Critical Hit", e: "💥", val: [1, 2, 3, 5, 8, 10, 15, 20, 25, 33], price: [100, 150, 250, 400, 650, 1000, 1600, 2500, 4000, 6000], txt: (v) => `${v}% chance to do a critical hit` },
+  cd: { n: "Critical Damage", e: "🩸", val: [120, 140, 160, 180, 200, 220, 240, 260, 280, 300], price: [50, 100, 150, 250, 400, 700, 1100, 1800, 3000, 4500], txt: (v) => `Your criticals do ${v}% more damage` },
   // Marty Party: chance per roll you roll yourself (normal or raid, not the Autoroller) to start a Farty Party (04.12.: 2 min per person online, quests pay 2×).
   mp: { n: "Marty Party", e: "🪩", val: [10000, 5000, 3333, 2500, 2000, 1667, 1429, 1250, 1111, 1000], price: [250, 400, 600, 850, 1200, 1700, 2400, 3300, 4500, 6000],
     txt: (v) => `1/${fmt(v)} chance to start a Farty Party on a roll (works outside of raids too)` },
@@ -6735,9 +6738,12 @@ function raidHitOf(n, tier, total, chip = null, w = weaponDmg()) {              
   else h.dmg = tier === "TRASH" || s.includes("666") ? -(base + w) : base + w;
   if (chip == null) { chip = state.raid.chip > 0; if (chip) state.raid.chip -= 1; }
   if (chip && h.dmg > 0) { h.dmg *= 2; h.chip = 1; }
+  if (h.dmg > 0 && state.up.ch && Math.random() * 100 < UPG.ch.val[state.up.ch - 1]) { h.cr = critX(); h.dmg = Math.round(h.dmg * h.cr); }   // 05.12. Critical Hit
   if (B.id === "spider" && h.dmg >= MASSIVE) h.mass = 1;
   return h;
 }
+const critX = () => 1 + (state.up.cd ? UPG.cd.val[state.up.cd - 1] : 100) / 100;   // 05.12.: ×2 … ×4
+const critTxt = (R) => (R.cr ? ` · 💥 CRIT ×${R.cr}` : "");
 /** The damage line under a raid roll. */
 function raidLine(R) {
   const d = R.dmg;
@@ -6745,8 +6751,8 @@ function raidLine(R) {
   if (d < 0) return R.boss === "bosco" ? `💰 Bosco steals ${fmt(-d)} HP` : R.boss === "spider" ? `🔧 The spider repairs itself: +${fmt(-d)} HP` : `💚 The Gibbler heals ${fmt(-d)}`;
   if (R.boss === "spider")                                     // v1.6.2
     return (R.mass ? `💥 MASSIVE DAMAGE! ${fmt(d)}` : R.blk ? `🛡️ Blocked! ${fmt(d)} damage` : `⚔️ ${fmt(d)} damage`) +
-      (R.arm && !R.blk ? ` · 🛡️ −${R.arm}` : "") + (R.chip ? " · ×2" : "");
-  return (R.jack ? `🎰 JACKPOT! ${fmt(d)} damage` : `⚔️ ${fmt(d)} damage`) + (R.sev ? ` · 🍀 +${LUCKY7 * R.sev}` : "") + (R.chip ? " · ×2" : "");
+      (R.arm && !R.blk ? ` · 🛡️ −${R.arm}` : "") + (R.chip ? " · ×2" : "") + critTxt(R);
+  return (R.jack ? `🎰 JACKPOT! ${fmt(d)} damage` : `⚔️ ${fmt(d)} damage`) + (R.sev ? ` · 🍀 +${LUCKY7 * R.sev}` : "") + (R.chip ? " · ×2" : "") + critTxt(R);
 }
 /** A normal roll (also Autoroller) may drop a Gibbler part / Bosco treasure. */
 function partChance() {
@@ -7149,8 +7155,12 @@ async function raidRoll(fu = false) {
   // only the best one (shown big) gets the damage boosts: weapon + Lucky Chip (one charge per attack). The others: chips under it.
   const chip = state.raid.chip > 0; if (chip) state.raid.chip -= 1;
   let o = null, hit = null; const more = [];
+  // 05.12. fix (Nico): hits are worked out Trash rolls first, so a Trash anywhere in the attack turns the Bling trick off for the whole attack.
+  blOnce = false;                                                                                // 05.12. (Nico): a Bling trick at most once an attack
+  const H = [], ord = all.map((r, i) => i).sort((i, j) => (tierFor(all[j].total) === "TRASH") - (tierFor(all[i].total) === "TRASH"));
+  for (const i of ord) { const r = all[i], t = tierFor(r.total); H[i] = i === bi ? raidHitOf(r.n, t, r.total, chip) : raidHitOf(r.n, t, r.total, false, 0); }
   all.forEach((r, i) => {
-    const t = tierFor(r.total), x = recordRaid(r.n, r.total, t, r.rows), h = i === bi ? raidHitOf(r.n, t, r.total, chip) : raidHitOf(r.n, t, r.total, false, 0);
+    const t = tierFor(r.total), x = recordRaid(r.n, r.total, t, r.rows), h = H[i];
     if (h.tax) h.tax = blTax(R0.id, h.tax);                                                      // v1.7 Bling-Bling's bling tax
     if (h.jack) state.raid.jack += 1;
     if (h.blk && i === bi) state.raid.blk += 1; if (h.giant) state.raid.gh += 1; if (h.mass) state.raid.mas += 1;   // v1.6.2 spider achievements (blocks: the boosted roll only)
@@ -7158,7 +7168,7 @@ async function raidRoll(fu = false) {
     if (i === bi) { o = x; hit = h; } else more.push({ n: r.n, total: r.total, tier: t, prism: isPrismRoll(t, r.total), xp: x.gain, nw: x.newIds.size, dmg: h.dmg, hit: h });
   });
   const lv1 = level(), quests = all.flatMap((r) => r.q);
-  if (more.length) { hit.tot = all.reduce((a, r) => a + r.h.dmg, 0); hit.anyJack = all.some((r) => r.h.jack); }
+  if (more.length) { hit.tot = all.reduce((a, r) => a + r.h.dmg, 0); hit.anyJack = all.some((r) => r.h.jack); if (all.some((r) => r.h.off)) hit.off = 1; }   // 05.12.: "trick off" shows on the big roll too
   let farm = 0;
   if (state.up.pf && Math.random() * 100 < UPG.pf.val[state.up.pf - 1]) { farm = 1; state.prisms += 1; state.prisms_total += 1; }   // Prism Farmer
   raidHits(R0.id, all);                                                                          // 1.7.1: one hit per roll, in order
@@ -7471,16 +7481,17 @@ function blOffNow(k) {
   const a = blStretch(Math.max(blOff.at, Number(raid.spawned) || 0)), b = blStretch(now);   // blStretch(now) last: blMemo stays at now
   return a === b;
 }
+var blOnce = false;                                               // 05.12. (Nico): set when a trick fired this attack (reset per attack in the raid roll)
 /** A scored attack on the brothers (raidHitOf). */
 function blHit(n, tier, total, w) {
   const k = blFront(), lv = Math.max(0, blUp().length - 1), h = { boss: "bling", bro: k, dmg: 0 }, off = blOffNow(k);
   let tr = tier, tt = total;
-  if (k === 0 && !off && Math.random() * 100 < BL_SCR[lv]) { const m = blShuffle(n); h.scr = m; if (m !== n) { tt = RNG.evaluate(m, stamp()).total; tr = tierFor(tt); } h.scrT = isPrismRoll(tr, tt) ? "PRISMATIC" : tr; }
+  if (k === 0 && !off && !blOnce && Math.random() * 100 < BL_SCR[lv]) { blOnce = true; const m = blShuffle(n); h.scr = m; if (m !== n) { tt = RNG.evaluate(m, stamp()).total; tr = tierFor(tt); } h.scrT = isPrismRoll(tr, tt) ? "PRISMATIC" : tr; }
   const base = isPrismRoll(tr, tt) ? RAID_PRISM_DMG : RAID_DMG[tr] || 0;
   if (tr === "TRASH") { h.dmg = BL_X * (RAID_DMG.MYTHIC + w); h.crit = 1; if (!off && raid) { h.off = 1; blOff = { id: raid.id, k, at: Date.now() }; rpc("rng_bl_off", { p_token: token, p_raid: raid.id, p_k: k }); } }
   else { const raw = BL_X * (base + w), A = raidArmor(); h.arm = Math.min(A, raw - 1); h.dmg = raw - h.arm; h.blk = raw <= A ? 1 : 0; }
-  if (k === 1 && !off && !h.crit && Math.random() * 100 < BL_TAX[lv]) h.tax = BL_TAX_N;
-  if (k === 2 && !off && !h.crit && Math.random() * 100 < BL_STUN[lv]) h.stun = BL_STUN_S;
+  if (k === 1 && !off && !blOnce && !h.crit && Math.random() * 100 < BL_TAX[lv]) { blOnce = true; h.tax = BL_TAX_N; }
+  if (k === 2 && !off && !blOnce && !h.crit && Math.random() * 100 < BL_STUN[lv]) { blOnce = true; h.stun = BL_STUN_S; }
   return h;
 }
 /** Bling tax, paid when the attack is rolled; remembered for the payback. */
@@ -7675,7 +7686,7 @@ function blingSummon(end) {
 function blLine(R) {
   const B = BL_BRO[R.bro || 0], d = R.dmg;
   const main = d < 0 ? `💚 ${B.n} heals ${fmt(-d)} HP` : `${R.ko ? "🥊 KNOCKOUT! " : R.crit ? "💥 CRITICAL HIT! " : R.blk ? "🛡️ Blocked! " : "⚔️ "}${fmt(d)} damage on ${B.n}`;
-  const ex = [R.scr != null ? `🔀 ${R.scr}` : "", R.arm && !R.blk && d > 0 ? `🛡️ −${R.arm}` : "", R.tax ? `💸 −${R.tax}` : "", R.stun ? `😵 +${R.stun} s` : "", R.off ? "🚫 trick off" : "", R.chip ? "×2" : ""].filter(Boolean);
+  const ex = [R.scr != null ? `🔀 ${R.scr}` : "", R.arm && !R.blk && d > 0 ? `🛡️ −${R.arm}` : "", R.tax ? `💸 −${R.tax}` : "", R.stun ? `😵 +${R.stun} s` : "", R.off ? "🚫 trick off" : "", R.chip ? "×2" : "", R.cr ? `💥 CRIT ×${R.cr}` : ""].filter(Boolean);
   return main + (ex.length ? " · " + ex.join(" · ") : "");
 }
 

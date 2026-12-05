@@ -2688,3 +2688,67 @@ begin
 end $$;
 revoke all on function public.rng_farty_start(text, text) from public;
 grant execute on function public.rng_farty_start(text, text) to anon, authenticated;
+
+-- Critical Hit + Critical Damage (05.12., Nico): crits do up to ×4 damage, so the hit clamp goes ×4. Safe to run twice.
+create or replace function public.rng_raid_hit(p_token text, p_raid bigint, p_n int, p_ep numeric, p_dmg int, p_bro int default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  bs text;
+  lim int;
+  d int;
+  fin boolean := false;
+  ko boolean := false;
+  h int;
+  b int[];
+  k int;
+  old int;
+  cap int;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform 1 from public.rng_raids where id = p_raid for update;
+  if not coalesce((select spawned_at is not null and won_at is null and now() < ends_at from public.rng_raids where id = p_raid), false) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));
+  end if;
+  bs := (select boss from public.rng_raids where id = p_raid);
+  lim := case bs when 'bosco' then 12000 when 'spider' then 4000 when 'bling' then 4000 else 2000 end;   -- 05.12. crits (up to ×4): was 3000 / 1000 / 1000 / 500
+  d := least(lim, greatest(-lim, coalesce(p_dmg, 0)));
+  if bs = 'bling' then
+    h := (select hp from public.rng_raids where id = p_raid);
+    b := coalesce((select bro from public.rng_raids where id = p_raid), array[0, 0, 0]);
+    k := p_bro;
+    if k is null or k < 0 or k > 2 or b[k + 1] >= public.rng_bl_cap(h, k) then
+      k := coalesce((select i from generate_series(0, 2) i where b[i + 1] < public.rng_bl_cap(h, i) order by i limit 1), 0);
+    end if;
+    cap := public.rng_bl_cap(h, k);
+    old := b[k + 1];
+    b[k + 1] := greatest(0, least(cap, old + d));
+    ko := old < cap and b[k + 1] >= cap;
+    update public.rng_raids set bro = b, dmg = least(hp, b[1] + b[2] + b[3]) where id = p_raid;
+  else
+    update public.rng_raids set dmg = greatest(0, least(hp, dmg + d)) where id = p_raid;
+  end if;
+  if bs = 'spider' then
+    update public.rng_raids set giant_at = now() where id = p_raid and giant_at is null and dmg * 5 >= hp * 4;   -- ≤ 20 % HP left
+  end if;
+  if (select dmg >= hp from public.rng_raids where id = p_raid) then
+    update public.rng_raids set won_at = now(), final_by = a where id = p_raid;
+    fin := true;
+  end if;
+  insert into public.rng_raid_fighters (raid_id, account_id, rolls, dmg, best_ep, best_n, best_at)
+    values (p_raid, a, 1, d, p_ep, p_n, now())
+    on conflict (raid_id, account_id) do update set rolls = rng_raid_fighters.rolls + 1, dmg = rng_raid_fighters.dmg + d,
+      best_ep = greatest(rng_raid_fighters.best_ep, excluded.best_ep),
+      best_n = case when excluded.best_ep > rng_raid_fighters.best_ep then excluded.best_n else rng_raid_fighters.best_n end,
+      best_at = case when excluded.best_ep > rng_raid_fighters.best_ep then excluded.best_at else rng_raid_fighters.best_at end;
+  if (select count(*) < 25 or min(ep) < p_ep from (select ep from public.rng_raid_top where raid_id = p_raid order by ep desc limit 25) t) then
+    insert into public.rng_raid_top (raid_id, account_id, n, ep) values (p_raid, a, p_n, p_ep);
+    delete from public.rng_raid_top where raid_id = p_raid and id not in
+      (select id from public.rng_raid_top where raid_id = p_raid order by ep desc, id limit 25);
+  end if;
+  return json_build_object('ok', true, 'final', fin, 'ko', ko, 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_hit(text, bigint, int, numeric, int, int) from public;
+grant execute on function public.rng_raid_hit(text, bigint, int, numeric, int, int) to anon, authenticated;
+
+notify pgrst, 'reload schema';
