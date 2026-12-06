@@ -3868,7 +3868,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "a82d295d80ec";                                  // filled in by build_site.py
+const BUILD = "5ba866425e4d";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -6673,7 +6673,7 @@ const BOSS = {
 const bossOf = (r) => BOSS[r && r.boss] || BOSS.gibbler;
 /** Whose parts drop now: the newest raid's boss while it isn't beaten, else the next one (server: rng_raid_next). */
 const nextBoss = () => (!raid ? BOSS.gibbler : !raid.won ? bossOf(raid) : BOSS[raid.next] || BOSS.gibbler);   // no "next" = server without release_v1.6.1_bosco.sql: Gibblers only
-const RAID_DMG = { TRASH: 5, COMMON: 1, UNCOMMON: 3, RARE: 5, EPIC: 10, ANOMALY: 25, MYTHIC: 50 }, RAID_PRISM_DMG = 100, RAID_XP_CAP = 1000000, PART_P = 1 / 666, PART_P2 = 1 / 500;   // Nico 05.12.: Gibbler 1/666, other bosses 1/500
+const RAID_DMG = { TRASH: 5, COMMON: 1, UNCOMMON: 3, RARE: 5, EPIC: 10, ANOMALY: 25, MYTHIC: 50 }, RAID_PRISM_DMG = 100, RAID_XP_CAP = 1000000, PART_P = 1 / 500, PART_P2 = 1 / 500;   // Nico 06.12.: all bosses 1/500 (was Gibbler 1/666)
 const LUCKY7 = 7, JACKPOT_X = 7, BOSCO_STEAL = 7, CHIP_N = 77;   // v1.6.1 Bosco: +7 per 7 · 777 ×7 · Trash steals 7 + weapon · Lucky Chip: ×2 on the next 77 attacks (any boss)
 // v1.6.2 spider: a hit = 2 × (tier damage + weapon) − armor, at least 1 (Small 4, Giant 16 from 20 % HP on (1.7.1; was 8 / 24); server: giant_at, never undone).
 // Trash = it repairs itself for 2 × (5 + weapon). Lucky Chip doubles after the armor. (Screwdriver removed, Nico 30.11.)
