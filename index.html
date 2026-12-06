@@ -3868,7 +3868,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "5ba866425e4d";                                  // filled in by build_site.py
+const BUILD = "cdcd7ae0d0b0";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -4002,7 +4002,7 @@ let rankToken = 0, rankList = [], rankNames = {};
 async function renderRanking() {
   dirtyViews.delete("ranking");
   const token = ++rankToken;
-  const rOk = raidHere(); if (rankPeriod === "raid" && !rOk) { rankPeriod = "day"; rankSort = PERIOD_SORTS.day[0]; }
+  const rOk = raidBoardId() != null; if (rankPeriod === "raid" && !rOk) { rankPeriod = "day"; rankSort = PERIOD_SORTS.day[0]; }
   for (const c of $("rank-period").children) { c.setAttribute("aria-pressed", String(c.dataset.p === rankPeriod)); if (c.dataset.p === "raid") c.hidden = !rOk; }
   fixSort();
   for (const c of $("rank-sort").children) {
@@ -4061,8 +4061,9 @@ async function renderRanking() {
 /** 30.11. (Nico): the raid board as a Leaderboard tab (Damage / Top 25 rolls of the current raid), replaces the Board button on the raid card. */
 function raidRankHTML(box, msg) {
   rankList = [];
-  if (!raidBoard || raidBoard.id !== raid.id || Date.now() - raidBoard.at > 15000) loadRaidBoard();
-  if (!raidBoard || raidBoard.id !== raid.id) return msg("Loading…");
+  const bid = raidBoardId();
+  if (!raidBoard || raidBoard.id !== bid || Date.now() - raidBoard.at > 15000) loadRaidBoard();
+  if (!raidBoard || raidBoard.id !== bid) return msg("Loading…");
   if (raidBoard.err) return msg("Can't load the raid board right now. Try again later.");
   const dmg = rankSort === "rdmg", L = dmg ? raidBoard.fighters.slice().sort((a, b) => b.dmg - a.dmg) : raidBoard.top;
   if (!L.length) return msg(dmg ? "Nobody has attacked yet." : "No raid rolls yet.");
@@ -6729,6 +6730,8 @@ let raidCd = { until: 0, total: 1 }, partBusy = false, raidBoard = null, raidLoo
 const partKey = () => lsKey + ":part";
 function wkDone() { const k = weekKey(), t = wkTotal(k); return t != null && t >= weekQuest(k).g && wkMine(k).r > 0; }
 const raidHere = () => !!(raid && raid.fight && raid.ends > Date.now());
+/** Hotfix 06.12. (Nico): the raid board stays until the next boss is summoned. After a win the server already sends the next (unsummoned) raid once its first part drops; that raid comes right after the beaten one. */
+const raidBoardId = (r = raid) => !r ? null : r.spawned ? r.id : r.beaten > 0 ? r.id - 1 : null;
 const raidHP = () => (raid ? Math.max(0, raid.hp - raid.dmg) : 0);
 const raidTheme = () => (raidB || bossOf(raid)).theme;
 function untilTs(ts) {
@@ -6868,7 +6871,7 @@ function setRaid(info) {
   if (raid && raid.won && (!was || !was.won || was.id !== raid.id)) fetchLoot();
   if (raid && nextBoss().id === "bosco" && !raid.fight) preloadMobile();
   updateHud();
-  if (!!(was && was.fight) !== !!(raid && raid.fight)) { dirtyViews.add("ranking"); if (view === "ranking") renderRanking(); }   // the Raid tab comes and goes
+  if (raidBoardId(was) !== raidBoardId(raid)) { dirtyViews.add("ranking"); if (view === "ranking") renderRanking(); }   // the Raid tab comes and goes
   if (view === "quests" && !summoning) renderQuests(); else markQuestDot();
 }
 async function fetchRaid() { const { data, error } = await rpc("rng_raid_state", { p_token: token }); if (!error) setRaid(data); }
@@ -7733,11 +7736,11 @@ function raidCardHTML() {
 }
 let rbBusy = false;
 async function loadRaidBoard() {
-  if (!raid || rbBusy) return;
+  if (raidBoardId() == null || rbBusy) return;
   rbBusy = true; try { await loadRaidBoard2(); } finally { rbBusy = false; }
 }
 async function loadRaidBoard2() {
-  const id = raid.id, { data, error } = await rpc("rng_raid_board", { p_token: token, p_raid: id });
+  const id = raidBoardId(), { data, error } = await rpc("rng_raid_board", { p_token: token, p_raid: id });
   if (!error && data) raidBoard = { id, at: Date.now(), top: data.top || [], fighters: data.fighters || [] };
   else if (raidBoard && raidBoard.id === id) raidBoard.at = Date.now();             // keep the old one, don't ask again right away
   else raidBoard = { id, at: Date.now(), top: [], fighters: [], err: 1 };
