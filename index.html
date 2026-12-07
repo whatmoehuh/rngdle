@@ -139,7 +139,8 @@ body.glass .tabs { background: linear-gradient(to bottom, rgb(12 14 20 / .5) 55%
   padding: 9px 10px 9px 12px; border-radius: 16px; background: #1a1206f2; border: 1px solid #ffd23f66; box-shadow: 0 8px 30px #000a, 0 0 18px #ffb40a33; color: #fff4d6; animation: nx-mmin .45s cubic-bezier(.2,.8,.2,1) both; }
 :is(#mythmsg, #tauntmsg).out { animation: nx-mmout .35s ease-in both; }
 :is(#mythmsg, #tauntmsg).prism { background: #0d0d16f2; border-color: #c86bff88; box-shadow: 0 8px 30px #000a, 0 0 18px #6f8cff44; }
-:is(#mythmsg, #tauntmsg) .av { width: 40px; height: 40px; }
+:is(#mythmsg, #tauntmsg) .av { width: 40px; height: 40px; border-radius: 10px; display: block; --pr: 10px; }
+:is(#mythmsg, #tauntmsg) .av img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: crisp-edges; image-rendering: pixelated; }   /* hotfix 07.12.: the picture filled only the top-left 32 px of the box */
 :is(#mythmsg, #tauntmsg) .mmt { font-size: 13px; line-height: 1.3; min-width: 0; }
 :is(#mythmsg, #tauntmsg) .mmt b { color: #ffd23f; }
 :is(#mythmsg, #tauntmsg).prism .mmt b { color: #c8b6ff; }
@@ -3868,7 +3869,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "cdcd7ae0d0b0";                                  // filled in by build_site.py
+const BUILD = "ae093e791916";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
