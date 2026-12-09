@@ -3027,6 +3027,7 @@ html.tlwarn #raidhud .tlwho .tl-f { box-shadow: 0 0 0 2px #ff3048, 0 0 12px #ff3
 .vr-light .rh-av > img, #prfx.vr-light .pd-face, .raidcard.vr-light .rface img, .vr-light .blstage img, .raidjump.vr-light img { filter: grayscale(1) brightness(1.7) contrast(.85); }
 .vr-dark .rh-av > img, #prfx.vr-dark .pd-face, .raidcard.vr-dark .rface img, .vr-dark .blstage img, .raidjump.vr-dark img { filter: grayscale(.6) brightness(.45) contrast(1.4); }
 .vr-dark.vrez .rh-av > img, .raidcard.vr-dark.vrez .rface img, .vr-dark.vrez .blstage img, .raidjump.vr-dark.vrez img { filter: grayscale(1) sepia(1) hue-rotate(60deg) saturate(1.6) brightness(.7); }   /* UNDED */
+.raidhud.spider .rh-av > img, .raidcard.spider .rface img, .raidjump.b-spider img, #prfx .pd-sw .pd-face { filter: none !important; }   /* hotfix 09.12. (Nico): spFace() colours only the spider */
 .raidjump.vr-red { border-color: #ff3048; } .raidjump.vr-orange { border-color: #ff8a1f; } .raidjump.vr-yellow { border-color: #ffd21f; } .raidjump.vr-green { border-color: #2fd158; }
 .raidjump.vr-blue { border-color: #2f7bff; } .raidjump.vr-violet { border-color: #9b4dff; } .raidjump.vr-light { border-color: #fff2c4; } .raidjump.vr-dark { border-color: #7a4dc0; }
 .raidcard.vr-red { border-color: #ff3048; } .raidcard.vr-orange { border-color: #ff8a1f; } .raidcard.vr-yellow { border-color: #ffd21f; } .raidcard.vr-green { border-color: #2fd158; }
@@ -4060,7 +4061,7 @@ function normalize(d) {
   s.prisms = Math.max(0, Number(d.prisms) || 0); s.prisms_total = Math.max(s.prisms, Number(d.prisms_total) || 0);
   const Q = d.quest;
   if (Q && typeof Q === "object" && typeof Q.day === "string" && Array.isArray(Q.list))
-    s.quest = { day: Q.day, last: Q.last && typeof Q.last.n === "number" ? { n: Q.last.n, s: String(Q.last.n), t: Number(Q.last.t) || 0, pt: Q.last.pt == null ? -1 : Number(Q.last.pt) } : null,
+    s.quest = { day: Q.day, last: Q.last && typeof Q.last.n === "number" ? { n: Q.last.n, s: String(Q.last.n), t: Number(Q.last.t) || 0, pt: Q.last.pt == null ? -1 : Number(Q.last.pt), nb: Number(Q.last.nb) || 0 } : null,
       last2: Q.last2 && typeof Q.last2.n === "number" ? { n: Q.last2.n, s: String(Q.last2.n), t: Number(Q.last2.t) || 0, pt: Q.last2.pt == null ? -1 : Number(Q.last2.pt) } : null,
       list: Q.list.filter((q) => q && typeof q.id === "string").slice(0, 5).map((q) => ({ id: q.id, p: Number(q.p) || 0, run: Number(q.run) || 0,
         keys: Array.isArray(q.keys) ? q.keys.slice(0, 20) : [], done: q.done ? 1 : 0, claimed: q.claimed ? 1 : 0, daily: q.daily ? 1 : 0, x2: q.x2 && q.done ? 1 : 0 })) };
@@ -4409,7 +4410,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "47d9b5eb06bb";                                  // filled in by build_site.py
+const BUILD = "930774ff46dd";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -6389,11 +6390,23 @@ const QUESTS = [
   { id: "heaven", d: "PRISMATIC", e: "🪽", t: "Made-O in Heaven: 4 in a row, each a higher tier", k: "count", g: 1, f: (r) => !!r.prev && !!r.prev.prev && r.prev.prev.pt >= 0 && r.t > r.prev.t && r.prev.t > r.prev.prev.t && r.prev.prev.t > r.prev.prev.pt },   // the only Prismatic quest (Nico 26.11.)
   { id: "cloud9", d: "MYTHIC", grp: "contains", e: "☁️", t: "Cloud Nine: A number with 999", k: "count", g: 1, f: (r) => r.s.includes("999") },
   { id: "agent007", d: "MYTHIC", grp: "contains", e: "🕶️", t: "Agent 007: A number with 007", k: "count", g: 1, f: (r) => r.s.includes("007") },
+  // ---- 09.12. (Nico): JoJo + raid quests (tiers from quest_sim). raid: only drawn while a boss is up, never a daily; vr: only while a boss variant is up
+  { id: "sticky", d: "UNCOMMON", e: "🤐", t: "Sticky Fingers: Two digits zipped twice (like 3434)", k: "count", g: 1, f: (r) => /(\d)(?!\1)(\d)\1\2/.test(r.s) },
+  { id: "emerald", d: "UNCOMMON", e: "💚", t: "Emerald Splash: 20 Uncommon+ rolls", k: "count", g: 20, f: (r) => r.t >= QT.UNCOMMON },
+  { id: "thehand", d: "RARE", e: "✋", t: "The Hand: A number without 1, 2, 3, 4 or 5", k: "count", g: 1, f: (r) => !/[1-5]/.test(r.s) },
+  { id: "pistols", d: "RARE", e: "🔫", t: "Sex Pistols: 6 in a row without a 4", k: "row", g: 6, f: (r) => !r.s.includes("4") },
+  { id: "crimson", d: "EPIC", e: "👑", t: "King Crimson: 3 in a row, each starting with the last digit before", k: "row", g: 3, f: (r) => !r.prev || r.s[0] === r.prev.s.slice(-1), first: 1 },
+  { id: "d4c", d: "MYTHIC", e: "🇺🇸", t: "Dirty Deeds Done Dirt Cheap: Same number of badges 4 in a row", k: "row", g: 4, f: (r) => !r.prev || r.nb === r.prev.nb, first: 1 },
+  { id: "theworld", d: "PRISMATIC", grp: "pair", e: "🌍", t: "The World: 2 in a row, under 1000 apart", k: "count", g: 1, f: (r) => qGap(r) < 1000 },
+  { id: "clockin", d: "UNCOMMON", raid: 1, e: "⚔️", t: "Clock In: 50 raid rolls", k: "count", g: 50, f: (r) => r.raid },
+  { id: "rainbowv", d: "RARE", raid: 1, vr: 1, e: "🎨", t: "Taste the Rainbow: 25 hits on a boss variant", k: "count", g: 25, f: (r) => r.raid && r.vr },
+  { id: "bossmusic", d: "EPIC", raid: 1, e: "🌟", t: "Boss Music: A Mythic in a raid", k: "count", g: 1, f: (r) => r.raid && r.t === QT.MYTHIC },
+  { id: "crazyd", d: "EPIC", raid: 1, e: "💎", t: "Crazy Diamond: Heal a Boss", k: "count", g: 1, f: (r) => r.raid && !!r.h && r.h.dmg < 0 },
 ];
 const QUEST_BY = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 const QUEST_PRISMS = { COMMON: 2, UNCOMMON: 5, RARE: 10, EPIC: 15, ANOMALY: 30, MYTHIC: 50, PRISMATIC: 100 }, DAILY_X = 3;
 const questReward = (q) => QUEST_PRISMS[QUEST_BY[q.id].d] * (q.daily ? DAILY_X : 1) * (q.x2 ? 2 : 1);   // x2: finished during a Farty Party (04.12.)
-const QUEST_SLOTS = [{ COMMON: 35, UNCOMMON: 30, RARE: 22, EPIC: 13 }, { COMMON: 35, UNCOMMON: 30, RARE: 22, EPIC: 13 }, { EPIC: 45, ANOMALY: 35, MYTHIC: 20, PRISMATIC: 3 }];
+const QUEST_SLOTS = [{ COMMON: 35, UNCOMMON: 30, RARE: 22, EPIC: 13 }, { COMMON: 35, UNCOMMON: 30, RARE: 22, EPIC: 13 }, { EPIC: 43, ANOMALY: 33, MYTHIC: 19, PRISMATIC: 5 }]   // 09.12. (Nico): Prismatic 5 %;
 // hotfix 27.11. (Nico): after the first Time Machine trip a 4th standard slot sits between #2 and #3; Epic+ stays at the bottom
 // 1.8 (Nico 08.12.): from level 95 a 5th slot, another Epic+ one, at the very bottom
 const qSlots = () => (peakLv() >= 95 ? [QUEST_SLOTS[0], QUEST_SLOTS[1], QUEST_SLOTS[0], QUEST_SLOTS[2], QUEST_SLOTS[2]] : presN() >= 1 ? [QUEST_SLOTS[0], QUEST_SLOTS[1], QUEST_SLOTS[0], QUEST_SLOTS[2]] : QUEST_SLOTS);
@@ -6505,17 +6518,18 @@ function seededRand(str) {                     // same numbers on every phone fo
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
   return () => { h = (h + 0x6D2B79F5) | 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-function questPool(d, taken) {
-  const pool = QUESTS.filter((q) => q.d === d && !taken.some((o) => o.id === q.id || (o.grp && o.grp === q.grp)));
-  const rest = pool.length ? pool : QUESTS.filter((q) => q.d === d && !taken.some((o) => o.id === q.id));
-  return rest.length || d !== "PRISMATIC" ? rest : questPool("MYTHIC", taken);   // only one Prismatic quest
+function questPool(d, taken, live) {                         // live (09.12.): a per-player draw, raid quests allowed while a boss is up
+  const ok = (q) => q.d === d && (!q.raid || (live && raidHere() && (!q.vr || !!vKey())));
+  const pool = QUESTS.filter((q) => ok(q) && !taken.some((o) => o.id === q.id || (o.grp && o.grp === q.grp)));
+  const rest = pool.length ? pool : QUESTS.filter((q) => ok(q) && !taken.some((o) => o.id === q.id));
+  return rest.length || d !== "PRISMATIC" ? rest : questPool("MYTHIC", taken, live);
 }
 /** A random normal quest for slot i (per player), never the same id/group as the other quests on the board. */
 function normalQuest(i, taken) {
   const w = qSlots()[i] || QUEST_SLOTS[0];
   let x = Math.random() * Object.values(w).reduce((a, b) => a + b, 0), d = "COMMON";
   for (const [k, v] of Object.entries(w)) { d = k; if ((x -= v) < 0) break; }
-  const pool = questPool(d, taken);
+  const pool = questPool(d, taken, 1);
   return newQuest(pool[Math.floor(Math.random() * pool.length)].id, 0);
 }
 /** Today's daily quest ids (the same for everyone). extra: the prestige slot, drawn after the usual 3 and put in at #3; extra2 (1.8): the level 95 Epic+ slot, drawn last, at the bottom. */
@@ -6553,11 +6567,12 @@ function ensureQuests() {
   return paid;
 }
 /** Count one real roll towards today's quests. Returns the quests it finished. */
-function questStep(n, total, tier, rows) {
+function questStep(n, total, tier, rows, h) {                   // h (09.12.): the raid hit, for raid rolls
   ensureQuests();
   const Q = state.quest, ids = new Set(rows.map((x) => x.b.id));
   const r = { n, s: String(n), ep: total, t: TRANK[tier], nb: rows.filter((x) => x.counted).length, has: (id) => ids.has(id),
-    cats: [...new Set(rows.map((x) => x.b.c))], prev: Q.last ? Object.assign({}, Q.last, { prev: Q.last2 }) : null, dd: Q.day.slice(8, 10), hh: stamp().slice(11, 13), lv: level() };
+    cats: [...new Set(rows.map((x) => x.b.c))], prev: Q.last ? Object.assign({}, Q.last, { prev: Q.last2 }) : null, dd: Q.day.slice(8, 10), hh: stamp().slice(11, 13), lv: level(),
+    raid: !!h, h: h || null, vr: !!h && !!vKey() };
   const done = [];
   for (const q of Q.list) {
     const def = QUEST_BY[q.id];
@@ -6568,7 +6583,7 @@ function questStep(n, total, tier, rows) {
     else if (def.k === "set") { const k = new Set(q.keys); for (const x of def.f(r)) k.add(x); q.keys = [...k]; q.p = k.size; }
     if (q.p >= def.g) { q.p = def.g; q.done = 1; if (fartyLeft() > 0) q.x2 = 1; done.push(Object.assign({}, def, { pr: questReward(q), daily: q.daily })); }
   }
-  Q.last2 = Q.last; Q.last = { n, s: String(n), t: r.t, pt: r.prev ? r.prev.t : -1 };   // pt (v1.6.1): tier of the roll before (Made-O in Heaven)
+  Q.last2 = Q.last; Q.last = { n, s: String(n), t: r.t, pt: r.prev ? r.prev.t : -1, nb: r.nb };   // nb (09.12.): Dirty Deeds Done Dirt Cheap   // pt (v1.6.1): tier of the roll before (Made-O in Heaven)
   return done;
 }
 function questProgress(q, def) {
@@ -7251,7 +7266,7 @@ const BOSS = {
     prize: 77, theme: "casino", face: () => AV_URL.bosco, won: "Bosco is defeated!", gone: "Bosco drove off in the Boscomobile." },
   spider: { id: "spider", get big() { return vName("spider", spGiant() ? "GIANT ENEMY SPIDER" : "SMALL ENEMY SPIDER", spGiant() ? "GIANT SPIDER" : "SMALL SPIDER"); }, get hud() { return vHud("spider", spGiant() ? "GIANT SPIDER" : "SMALL SPIDER"); },
     e: "🕷️", qe: "🔧", parts: SPIDER_PARTS, what: "parts", found: "Part found!", lure: "Assemble ???",
-    prize: 88, theme: "web", face: () => SP_FACE[spGiant() ? "giant" : "small"], won: "The Giant Enemy Spider is defeated!", gone: "The spider crawled away." },
+    prize: 88, theme: "web", face: () => spFace(spGiant() ? "giant" : "small"), won: "The Giant Enemy Spider is defeated!", gone: "The spider crawled away." },
   bling: { id: "bling", get big() { return vName("bling", "THE BLING BROTHERS"); }, get hud() { return vHud("bling", BL_BRO[blFront()].hud); }, e: "💎", qe: "⛓️", parts: BL_PARTS, what: "bling", found: "Bling found!", lure: "Meet ???",
     prize: 99, theme: "bling", face: () => BL_HEAD[BL_BRO[blFront()].k], won: "The Bling Brothers are defeated!", gone: "The Bling Brothers bounced." },   // v1.7
   timelord: { id: "timelord", big: "THE TIME LORD", hud: "THE TIME LORD", e: "⏳", qe: "💠", get parts() { return TL_PARTS; }, what: "parts of the prism", found: "Part of the prism found!", lure: "???",   // v1.8 (block: THE TIME LORD)
@@ -7735,7 +7750,7 @@ function recordRaid(n, total, tier, rows, o = {}) {                // 1.8: o.mn 
   state.raid.rolls += 1;
   for (const p of ["day", "month"]) { const P = state[p] = periodOf(state, p); P.rdr = (P.rdr || 0) + 1; }   // hotfix 26.11.: Rolls ranking
   const R = state.raid; R.tc[tier] = (R.tc[tier] || 0) + 1; R.ep += total; if (!R.best || total > R.best.ep) R.best = { number: n, ep: total, tier };   // v1.6.1 raid stats
-  const quests = questStep(n, total, tier, rows);
+  const quests = questStep(n, total, tier, rows, o.h || {});
   prismChance();                                           // v1.8: raid rolls can drop prisms too
   scheduleSave();
   const lvAfter = level();
@@ -7799,7 +7814,7 @@ async function raidRoll(fu = false) {
   const H = [], ord = all.map((r, i) => i).sort((i, j) => (tierFor(all[j].total) === "TRASH") - (tierFor(all[i].total) === "TRASH"));
   for (const i of ord) { const r = all[i], t = tierFor(r.total); H[i] = i === bi ? raidHitOf(r.n, t, r.total, chip) : raidHitOf(r.n, t, r.total, false, 0); }
   all.forEach((r, i) => {
-    const t = tierFor(r.total), x = recordRaid(r.n, r.total, t, r.rows), h = H[i];
+    const t = tierFor(r.total), h = H[i], x = recordRaid(r.n, r.total, t, r.rows, { h });
     if (h.tax) h.tax = blTax(R0.id, h.tax);                                                      // v1.7 Bling-Bling's bling tax
     if (h.jack) state.raid.jack += 1;
     if (h.blk && i === bi) state.raid.blk += 1; if (h.giant) state.raid.gh += 1; if (h.mass) state.raid.mas += 1;   // v1.6.2 spider achievements (blocks: the boosted roll only)
@@ -8459,7 +8474,7 @@ const PD = {
     go: (ov, at) => { prVroom(); at(850, prHonk); at(1900, () => ov.classList.add("away")); } },
   spider: { rv: 2100,                                                 // laser eyes it into existence
     html: (o) => { const g = PD_EYE[o.gi ? "giant" : "small"];
-      return `<div class="pd-sw${o.gi ? " gi" : ""}" style="--e1x:${g[0]}%;--e1y:${g[1]}%;--e2x:${g[2]}%;--e2y:${g[3]}%"><img class="pd-face" src="${SP_FACE[o.gi ? "giant" : "small"]}" alt="">` +
+      return `<div class="pd-sw${o.gi ? " gi" : ""}" style="--e1x:${g[0]}%;--e1y:${g[1]}%;--e2x:${g[2]}%;--e2y:${g[3]}%"><img class="pd-face" src="${spFace(o.gi ? "giant" : "small", o.v || "")}" alt="">` +
         `<i class="pd-eye"></i><i class="pd-eye b"></i></div><i class="pd-ls"></i><i class="pd-ls"></i><i class="pd-burn"></i>`; },
     go: (ov, at) => { at(550, () => ov.classList.add("zm")); at(1200, () => ov.classList.add("eyes")); at(1280, () => { pdAim(ov); ov.classList.add("fire"); prLaser(); }); at(2250, () => ov.classList.add("cool")); } },
   bling: { rv: 1500,                                                  // a treasure chest
@@ -9060,6 +9075,56 @@ function tlFinale() {
    🐔 COWARDLY (violet): at 50 % HP it runs away once: its parts must be found again, it comes back with 50 % (server).
    🪶 TICKLISH (light): low rolls tickle, Commons ×3 · Uncommons ×2 · Rares ×1.5, Anomalies and Mythics only ×½.
    💀 UNDYING (dark): dies once and rises again as 🧟 UNDED with 25 % HP (server). Server: hits of variants clamp ×2 (Berserk ×3). */
+/* hotfix 09.12. (Nico): a variant colours only the spider, not the beach / sky around it. A mask cuts the spider out; only its pixels get the
+   variant's filter (same maths as the CSS filter functions), once per picture + colour on a canvas. The CSS filter is off for the spider. */
+const SP_MASK = { small: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAAAAACupDjxAAACZElEQVR42u3Z0ZGjMAwGYN1OGlALasEt+ErwlpAtIVsCW0KuBCgBSoAS7BJwCbqHwE4us5vgJCuYm/97yOQlQYNsSRgiAAAAAAAAAAAAAAAAAAAAAAD47/Gz//DXE0LK81cJ7FLTERFx3kiAEjx3uUuZ2LsgRJR+JwrOd3/SFhJ6iKqqOvZV1eukDrWqagzrxxdavWJcO0I56nWRV81uiHorQFkzu73etGKOfa1LjH6tvTvqMq2w2OfZt7pY28dYG+8VP2qhhyJ8Kc7vvvhyzjZAZ5uwF4NryIENA7wnX94yQOFtp5jvqb05mwXo6+UB5qGj/NYQUTa736GgBtaO5RhIRrupYWEHnnrItFYlqo4PlKZdQYUuqhZdPq+dg8Ea3Fd8d2kx2SRcvJ3YzWvPpPscSmeEsY01k8THZusfbHXsZW47Ejbdix86cCgOMH+8d8v7YjWtw2S2BsdAxMtH6uj8qKq9s6iDU/8iyt3ifpdSfj3koUkGAQ6Zp75fMDAwUTcY9WKJqqpV2UNT9fBld6V7hPhYUNQGMpwH+fRRUjFSMgzwYlRYdO2PwS7F4qdNfBqPm3f2/tZmSQPZ4X4+banmaY9rg8Oj3fIOcuTT4JTnaS+/BpfdXIP5cnGexn27XdzkvaNuIEr5M5SmIfocqU5H1HN07zx0ZE2Ep4L45XGLnJ16HWg93H874M1PLe1h1dPf6soEGuIY62eGt7vjN5mI3TdlsBkkrf6CRKJqzxs+3XL8RVHZEIlnz+VbvIPCP/FW85lqy7dI9+zit4H/OdkAAAAAAAAAAAAAAAAAAAAAALjwF074FBpCiZz0AAAAAElFTkSuQmCC", giant: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAAAAACupDjxAAAGWUlEQVR42u1brXLsNhQ+t73kwvMKhxbqFUQL1UdwHkGhZQotUx5BS8tsWibTsmN6mUTDVGDHWf+s184mG81U30xmkk3sfDo6v59lgIKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgk/BrzmTw99//MzaelXy9EvOBlSAWRvQpsSUMT+VUuKMtxgVAABkTFBkTRBB9AHyPT9qKERLqpWZRrD0HNKI/KIY63QOpry2mMDI2Uc5EUQrgDKvHHNk5YNqyS/5jAgiL/nVMicPdAt+Lq9UqLN2QACQYcovqNzaq5A3v1mWYZVFopYyYtMAEDV47nHx6dTlELg6DHsp68rlt71qaAyCnO9vFvzkm8lqHAMkMDPb7GK2DmPpICLC/HLKUDl0NqVjjZ/LKPGt8MsqL6Pfz+87SNHEGJXq2tPdOvtlFxCbcd6Mi9UwOxNSShbxi/qWlIIAIATlPKvJ8P4dEWiYBKQW3alD2TafPpWvFJUnWbWgAMBCCygxAkaJfwBNG9nAnDze34IphXMO4eLYiQgAGL9E7Jhw2Bo7yTWtOLWfR+XQpEGcVmGJJHyKwinrtBsbykIloIuVfGxV13zgjivZmgOrjvGiBVNKgfsvb/BTS/Cq6XqozY4asf8SIj7tcS2SCG3bbXao+5baPbavBtyy4LEGUvqQUgq8Ocwq3mU/uyNIJtA7CJo94zbuC5DzyryLIIsj3lXLSy3ninpwgaEZnWEXwcTyiPcHdprWHx3thz5EMNUXbCIVEREtlTNWsBT7rhOsRx8I8pxgsC5cyZiX0jwz89q1obLB0qa4sdbzv3mpOSfogPy2U9B2ZFxa1yT+r3igryZhNCFYgU2h3trt1djE2nPabfnLIRyMNkYhAAo3D2W0rF0Q4JJFk4w7lmokXasNZwu77O5V/wfC+LBcHBJIC2ATCx0QtdGOOaUUwl4v3MtQXFyLIwCQizCY7JpODlUfq0iisoak420TIhEJtz/+V2I4uH7b2ci1rTiXgE3yUp+lOxKi0pNr3PKZ0Hr8XnKNWZoO7LQYHTOs3ulNRBeckjZvd5M+hBQWc82RCF6uq5qWM8KrLvLmV+SDRqo1EtGlgNPHktq805j5mBm692tJAE1FCEBGAZDvxaXKriaEIA8ktYUJ52tWAID6epaiENgL6Sulrzq8u/LYZdOEs1HO49ln4ZIv9xasA+m0cLntvnB3X9KvCxf5sjrzP1YotHbT6df7fiaJj0AUAXDPhFSN4wmKA32+aqyYqRanZwA0NOrRbQugRESMRAjtI0BEK8c219YHe6C9TdBgoXo1OvW6bISDdKP4NYqrMEtFbIxf9w4eThIAhXQL1NhCXpS10A8LGb2plsozM7MjAFRG25qTxWkiCF71Ffwmfh7HFldvzhBMZ9nT9cXrTBtDGcwyPzg8uMNrQxGacG2A0X2QjDpEjBjjdESPhBEgPonJXVT3eLO4UMl+Z5uHeE2sGW2xpv2bvk91iy7jRhdcT/0rU8659LExcM9/pWL8EK0hPjRXZ/zx5FFcU7Ow1wmeFwzVx/A77ZCJhy1effgugzkkCBzcX3VdB2AaCK62y2jH2ibcxxNUOx4EvBIMCkDMi5fy41SA66rtjalmx9PjgWBQAJLD9BLBY5qyDrH+YH7XDkz09cMjEKdUE1CdUpDDiTMkoesQOKVUKwQKyaHku/IDQOOZFXyjmiB2rSQA6LBtsItCIkLXNNEKAOgeyQCc/iD7gYdYTg9xz0G9UR9cTixO0CA2BB76t+qe9jtT+WPTwAkddaex15OEUsQHaDsF8NSJCFhZcWrFPe33FgwIAGoiAaIKwxCnwhDJipMz97ffWd3Ts+MEtlfOVRjuRy6FL+OHfpGp8azpsYenkHcIebD1ssFL9/OvWSl+ef3m39j+3QEAvDSx/e3Hre7XPD9/3iMsADmVn94BDfDZx69tyJrgEc1jDebof3vHSfT2llNV8Q5v5LxEcTxRdLH5J0Js/ny5y6GIw62NI8JxIs/QDe9/GFX6I/zqG/i983WNZjrudN3Wj9DELz6VbYnMm0lZ00w3vWUG/PbeC231aq5TewIAlKZtMaJqHzsA1BLHR3XPD/AVp0iMZw6BHU1Pk7zqgEhkeyHythn62y2vzgBit5W1FXXdXO8pKCgoKCgoKCgoKCgoKCgoKCj4/+A/XaISOpvK+pUAAAAASUVORK5CYII=" };
+const V_FX = { red: [["s", 1], ["t", 5], ["h", -50], ["b", .95]], orange: [["s", 1], ["t", 4.5], ["h", -18]], yellow: [["s", 1], ["t", 4], ["h", 18], ["b", 1.1]],
+  green: [["s", 1], ["t", 4], ["h", 65], ["b", .95]], blue: [["s", 1], ["t", 4.5], ["h", 170], ["b", 1.05]], violet: [["s", 1], ["t", 4], ["h", 225]],
+  light: [["g", 1], ["b", 1.7], ["c", .85]], dark: [["g", .6], ["b", .45], ["c", 1.4]], rez: [["g", 1], ["s", 1], ["h", 60], ["t", 1.6], ["b", .7]] };
+function vfxMx(op, x) {                                          // colour matrix of one filter function; null = brightness / contrast
+  if (op === "s") return [.393, .769, .189, .349, .686, .168, .272, .534, .131];
+  if (op === "g") { const g = 1 - x; return [.2126 + .7874 * g, .7152 - .7152 * g, .0722 - .0722 * g, .2126 - .2126 * g, .7152 + .2848 * g, .0722 - .0722 * g, .2126 - .2126 * g, .7152 - .7152 * g, .0722 + .9278 * g]; }
+  if (op === "t") return [.213 + .787 * x, .715 - .715 * x, .072 - .072 * x, .213 - .213 * x, .715 + .285 * x, .072 - .072 * x, .213 - .213 * x, .715 - .715 * x, .072 + .928 * x];
+  if (op === "h") { const c = Math.cos(x * Math.PI / 180), s = Math.sin(x * Math.PI / 180);
+    return [.213 + c * .787 - s * .213, .715 - c * .715 - s * .715, .072 - c * .072 + s * .928, .213 - c * .213 + s * .143, .715 + c * .285 + s * .14, .072 - c * .072 - s * .283, .213 - c * .213 - s * .787, .715 - c * .715 + s * .715, .072 + c * .928 + s * .072]; }
+  return null;
+}
+const spTintC = {};
+/** The spider picture k ("small" / "giant") for variant v: the tinted copy once it's made, the plain picture until then. */
+function spFace(k, v = vKey(), rez = v === "dark" && !!(raid && raid.rez)) {
+  const src = SP_FACE[k], fx = v ? V_FX[rez ? "rez" : v] : null;
+  if (!fx) return src;
+  const key = k + "-" + (rez ? "rez" : v), c = spTintC[key];
+  if (typeof c === "string") return c;
+  if (!c) { spTintC[key] = 1; spTintMake(src, SP_MASK[k], fx).then((u) => { spTintC[key] = u || src; spTintDone(); }); }
+  return src;
+}
+const spImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+async function spTintMake(src, msk, fx) {
+  try {
+    const [a, m] = await Promise.all([spImg(src), spImg(msk)]); if (!a || !m) return null;
+    const W = a.naturalWidth, H = a.naturalHeight, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const x = cv.getContext("2d"); x.drawImage(m, 0, 0, W, H); const M = x.getImageData(0, 0, W, H).data;
+    x.clearRect(0, 0, W, H); x.drawImage(a, 0, 0); const D = x.getImageData(0, 0, W, H), P = D.data, ops = fx.map(([o, v]) => [o, v, vfxMx(o, v)]);
+    const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    for (let i = 0; i < P.length; i += 4) {
+      const al = M[i] / 255; if (!al) continue;
+      let r = P[i] / 255, g = P[i + 1] / 255, b = P[i + 2] / 255;
+      for (const [o, v, X] of ops) {
+        if (X) { const r2 = X[0] * r + X[1] * g + X[2] * b, g2 = X[3] * r + X[4] * g + X[5] * b; b = X[6] * r + X[7] * g + X[8] * b; r = r2; g = g2; }
+        else if (o === "b") { r *= v; g *= v; b *= v; }
+        else { const z = .5 - .5 * v; r = r * v + z; g = g * v + z; b = b * v + z; }
+        r = cl(r); g = cl(g); b = cl(b);
+      }
+      P[i] = P[i] * (1 - al) + r * 255 * al; P[i + 1] = P[i + 1] * (1 - al) + g * 255 * al; P[i + 2] = P[i + 2] * (1 - al) + b * 255 * al;
+    }
+    x.putImageData(D, 0, 0); return cv.toDataURL("image/jpeg", .9);
+  } catch (e) { return null; }
+}
+function spTintDone() {
+  updateHud(); updateJump();
+  if (raid && raid.boss === "spider") { const f = bossOf(raid).face(); document.querySelectorAll(".raidcard.spider .rface img").forEach((i) => { i.src = f; }); }
+}
 const VARIANTS = { red: { n: "BERSERK", e: "💢" }, orange: { n: "HUNGRY", e: "🍔" }, yellow: { n: "ELECTRIC", e: "⚡" }, green: { n: "HEALTHY", e: "🥦" },
   blue: { n: "FROSTY", e: "🧊" }, violet: { n: "COWARDLY", e: "🐔" }, light: { n: "TICKLISH", e: "🪶" }, dark: { n: "UNDYING", e: "💀" } };
 const V_SHORT = { gibbler: "GIBBLER", bosco: "BOSCO", bling: "BLING BROTHERS" };
@@ -9398,7 +9463,7 @@ function mnAttack(a) {
   for (const i of ord) { const r = all[i], t = tierFor(r.total); H[i] = i === bi ? raidHitOf(r.n, t, r.total, false) : raidHitOf(r.n, t, r.total, false, 0); }
   let dmg = 0, xp = 0; const qs = [], hits = [];
   all.forEach((r, i) => {
-    const t = tierFor(r.total), x = recordRaid(r.n, r.total, t, r.rows, { mn: 1 }), h = H[i];
+    const t = tierFor(r.total), h = H[i], x = recordRaid(r.n, r.total, t, r.rows, { mn: 1, h });
     if (h.tax) h.tax = blTax(raid.id, h.tax);
     if (h.jack) state.raid.jack += 1;
     dmg += h.dmg; xp += x.gain; qs.push(...(x.quests || [])); hits.push({ n: r.n, ep: r.total, dmg: h.dmg, bro: h.bro });
