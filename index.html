@@ -2686,17 +2686,17 @@ html.altarv .bg-chrono .vx { top: 36%; }
 @keyframes pd-pop { to { transform: none; } }
 @keyframes pd-flick { 50% { opacity: .7; } }
 /* Gibbler farts it out */
-#prfx .pd-g { position: absolute; left: 50%; top: 22%; width: 34vmin; height: 34vmin; margin: -17vmin 0 0 -17vmin; animation: pd-drop .55s cubic-bezier(.3,1.5,.5,1) both; }
-#prfx .pd-g .pd-face { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; image-rendering: pixelated; border-radius: 16%;
+#prfx .pd-g, #tlqte .pd-g { position: absolute; left: 50%; top: 22%; width: 34vmin; height: 34vmin; margin: -17vmin 0 0 -17vmin; animation: pd-drop .55s cubic-bezier(.3,1.5,.5,1) both; }
+#prfx .pd-g .pd-face, #tlqte .pd-g .pd-face { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; image-rendering: pixelated; border-radius: 16%;
   box-shadow: 0 0 0 .8vmin #000, 0 12px 30px #000b; animation: pd-strain .14s linear .6s 5 alternate; }
-#prfx.pfft .pd-g .pd-face { animation: pd-jolt .55s cubic-bezier(.2,.9,.3,1); }
+#prfx.pfft .pd-g .pd-face, #tlqte.pfft .pd-g .pd-face { animation: pd-jolt .55s cubic-bezier(.2,.9,.3,1); }
 @keyframes pd-strain { from { transform: translateX(-.6vmin) scale(1.05, .95); } to { transform: translateX(.6vmin) scale(.96, 1.04); } }
 @keyframes pd-jolt { 0% { transform: scale(1.14, .84); } 30% { transform: translateY(-6vh) scale(.93, 1.08); } 100% { transform: none; } }
-#prfx .pd-fart { position: absolute; left: 50%; top: 86%; width: 0; height: 0; }
-#prfx .pd-fart i { position: absolute; left: -8vmin; top: -8vmin; width: 16vmin; height: 16vmin; border-radius: 50%; opacity: 0;
+#prfx .pd-fart, #tlqte .pd-fart { position: absolute; left: 50%; top: 86%; width: 0; height: 0; }
+#prfx .pd-fart i, #tlqte .pd-fart i { position: absolute; left: -8vmin; top: -8vmin; width: 16vmin; height: 16vmin; border-radius: 50%; opacity: 0;
   background: radial-gradient(circle at 42% 38%, #eef5b0, #a9bd55 50%, #71842c 66%, #71842c00 71%); }
-#prfx .pd-fart b { position: absolute; left: -6vmin; top: -6vmin; font: 12vmin/1 system-ui, sans-serif; opacity: 0; }
-#prfx.pfft .pd-fart i, #prfx.pfft .pd-fart b { animation: pd-puff 1.4s cubic-bezier(.15,.7,.3,1) var(--dl) forwards; }
+#prfx .pd-fart b, #tlqte .pd-fart b { position: absolute; left: -6vmin; top: -6vmin; font: 12vmin/1 system-ui, sans-serif; opacity: 0; }
+#prfx.pfft .pd-fart i, #prfx.pfft .pd-fart b, #tlqte.pfft .pd-fart i, #tlqte.pfft .pd-fart b { animation: pd-puff 1.4s cubic-bezier(.15,.7,.3,1) var(--dl) forwards; }
 @keyframes pd-puff { 0% { opacity: .95; transform: translate(0, 0) scale(calc(.25 * var(--f, 1)), .25); } 55% { opacity: .9; }
   100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(calc(var(--s) * var(--f, 1)), var(--s)); } }
 /* the Boscomobile brings it */
@@ -2931,6 +2931,9 @@ html.tlwarn #raidhud .tlwho .tl-f { box-shadow: 0 0 0 2px #ff3048, 0 0 12px #ff3
 .qte.ok .qf { animation: q-fizz .5s ease-out forwards; } .qte.no .qf { animation: q-open .3s ease-out forwards; transform-origin: 0 50%; }
 @keyframes q-fizz { to { transform: scale(.3); opacity: 0; } }
 @keyframes q-open { to { transform: perspective(600px) rotateY(-75deg); } }
+.qte.qo.ok .qf { animation: q-open .3s ease-out forwards; transform-origin: 0 50%; }   /* Gibbler's fridge: opening it is the win */
+#tlqte .pd-g { top: 58%; z-index: 4; animation: q-gib .45s cubic-bezier(.3,1.6,.5,1) .15s both; }
+@keyframes q-gib { from { transform: scale(.15); opacity: 0; } }
 .qjump { position: absolute; left: 50%; top: 46%; width: 86vmin; height: 86vmin; margin: -43vmin 0 0 -43vmin; border-radius: 50%; object-fit: cover; z-index: 4; pointer-events: none;
   animation: q-jump .9s cubic-bezier(.2,1.6,.4,1) forwards; }
 @keyframes q-jump { 0% { transform: scale(.1); opacity: 0; } 25% { transform: scale(1.1); opacity: 1; } 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.05); opacity: 0; } }
@@ -8773,13 +8776,14 @@ function tlHitAnswer(d) {
   if (d.zb || d.shot > 0) { scheduleSave(); checkAch(); }
 }
 /* ---- his attacks in the raid (QTE: tlQte → qte(kind, { skin })) ---- */
-const TL_QK = { stab: "zero", hold: "minus", fridge: "decoy", gibbler: "times", bosco: "bigger", spider: "root", bling: "divide" };
+const TL_QK = { stab: "zero", hold: "minus", fridge: "decoy", gfridge: "decoy", gibbler: "times", bosco: "bigger", spider: "root", bling: "divide" };
 const TL_QS = {
   stab: { g: "🔪", n: "STAB HIM", cmd: "TAP!" }, hold: { g: "⏳", n: "HOURGLASS", cmd: "HOLD!" }, fridge: { g: "🧊", n: "WHAT'S IN THE FRIDGE?", cmd: "DON'T OPEN IT!" },
+  gfridge: { g: "🧊", n: "WHAT'S IN THE FRIDGE?", cmd: "OPEN IT!" },   // 09.12. (Nico): Gibbler is in the fridge
   gibbler: { g: "🔥", n: "HELLFIRE", cmd: "TAP THEM ALL!" }, bosco: { g: "🎰", n: "HIGHER OR LOWER", cmd: "TAP THE BIGGER ONE!" },
   spider: { g: "🕸️", n: "WEBBED", cmd: "MASH!" }, bling: { g: "⛓️", n: "CHAIN SLASH", cmd: "SWIPE!" },
 };
-const tlPool = (z) => { const G = tlGoon(); return z >= 3 ? ["stab", "fridge", "hold", ...TL_ERAS] : ["stab", ...(z >= 1 ? ["fridge"] : []), ...(z >= 2 ? ["hold"] : []), ...(G && !G.brk ? [G.b] : [])]; };   // 09.12.: + his goon's own attack
+const tlPool = (z) => { const G = tlGoon(); return z >= 3 ? ["stab", "fridge", "gfridge", "hold", ...TL_ERAS] : ["stab", ...(z >= 1 ? ["fridge", "gfridge"] : []), ...(z >= 2 ? ["hold"] : []), ...(G && !G.brk ? [G.b] : [])]; };   // 09.12.: + his goon's own attack
 let tlBusy = false;
 function tlCounterMaybe() {
   if (lowMotion() || rollFlush || !raidMode || !tlOn() || raid.won || tlBusy || document.hidden || view !== "roll") return;
@@ -8803,9 +8807,9 @@ async function tlAttack(z, force) {                                // force: one
   if (!raidMode || view !== "roll") { tlBusy = false; return; }
   const ov = document.createElement("div"); ov.id = "tlqte"; ov.className = "k-" + pick;
   document.body.appendChild(ov); void ov.offsetWidth; ov.classList.add("on");
-  if (pick === "stab") tlMp3("stab"); else if (pick === "fridge") tlMp3("fridge", true);
-  const res = await qte(kind, { pad: ov, s: TL_SPD[z], k: z >= 2 ? 5 : z >= 1 ? 4 : 3, n: z >= 2 ? 12 : 10, skin: TL_QS[pick], face: tlFace(), w: pick === "fridge" ? 4100 : 0, fridge: pick === "fridge" });
-  if (pick === "fridge") tlStop();
+  if (pick === "stab") tlMp3("stab"); else if (pick === "fridge" || pick === "gfridge") tlMp3("fridge", true);
+  const res = await qte(kind, { pad: ov, s: TL_SPD[z], k: z >= 2 ? 5 : z >= 1 ? 4 : 3, n: z >= 2 ? 12 : 10, skin: TL_QS[pick], face: tlFace(), w: pick === "fridge" || pick === "gfridge" ? 4100 : 0, fridge: pick === "fridge" || pick === "gfridge", open: pick === "gfridge" });
+  if (pick === "fridge" || pick === "gfridge") tlStop();
   const fin = (ms) => setTimeout(() => { ov.classList.add("out"); setTimeout(() => ov.remove(), 320); tlBusy = false; updateButton(); }, ms);
   if (res.cancel) { fin(0); return; }
   const last = tlSeg() >= 3, big = (txt, cls) => { const b = document.createElement("div"); b.className = "qbig " + cls; b.innerHTML = txt; ov.appendChild(b); };
@@ -8813,8 +8817,9 @@ async function tlAttack(z, force) {                                // force: one
   if (res.ok) {
     chg = (res.perfect ? 2 : 1) + (last ? 1 : 0); dmg = last ? 0 : (10 + w) * (res.perfect ? 2 : 1);
     state.raid.par += 1; if (res.perfect) state.raid.perf += 1; if (pick === "stab") state.raid.stab += 1; if (pick === "fridge") state.raid.frc += 1;
-    const t = pick === "stab" ? (res.perfect ? "STABBED!" : "STAB!") : pick === "fridge" ? "LEFT SHUT" : res.perfect ? "PERFECT!" : "PARRY!";
+    const t = pick === "stab" ? (res.perfect ? "STABBED!" : "STAB!") : pick === "fridge" ? "LEFT SHUT" : pick === "gfridge" ? "OPENED IT" : res.perfect ? "PERFECT!" : "PARRY!";
     big(`${t}<small>${last ? `⏳ +${chg}` : `−${fmt(dmg)} · ⏳ +${chg}`}</small>`, res.perfect ? "pf" : "ok");
+    if (pick === "gfridge") { ov.insertAdjacentHTML("beforeend", PD.gibbler.html()); setTimeout(() => { ov.classList.add("pfft"); prFart(); }, 1300); }   // 09.12. (Nico): Gibbler was in there, and he farts
     tlSnd(res.perfect ? "perfect" : "parry");
   } else {
     // 09.12. (Nico: a final boss must hurt): heavier by his age (×1 / ×1.5 / ×2), lockouts up to 20 s, and every miss steals time from everyone
@@ -8822,7 +8827,7 @@ async function tlAttack(z, force) {                                // force: one
     let t = "";
     chg = -TL_STEAL;
     if (pick === "stab") { const s = sec(6); tlFx.zero = Math.max(tlFx.zero, 1); blStun(s * 1000); state.raid.stun += 1; t = `STABBED BACK<small>+${s} s · next attack ×0</small>`; }
-    else if (pick === "fridge") { tlFx.zero = Math.max(tlFx.zero, n(3)); state.raid.fro += 1; t = `YOU OPENED IT<small>next ${n(3)} attacks ×0</small>`;
+    else if (pick === "fridge" || pick === "gfridge") { tlFx.zero = Math.max(tlFx.zero, n(3)); if (pick === "fridge") state.raid.fro += 1; t = `${pick === "fridge" ? "YOU OPENED IT" : "YOU DIDN'T OPEN IT"}<small>next ${n(3)} attacks ×0</small>`;
       if (!lowMotion()) { const j = document.createElement("img"); j.className = "qjump"; j.src = TL_FACE[2]; j.alt = ""; ov.appendChild(j); } }
     else if (pick === "hold") { dmg = last ? 0 : -Math.min(1000, Math.round(10 * (RAID_DMG.TRASH + w) * sv)); t = last ? "REWOUND" : `REWOUND<small>+${fmt(-dmg)} HP</small>`; }
     else if (pick === "bosco") { tlFx.zero = Math.max(tlFx.zero, n(3)); t = `BUSTED<small>next ${n(3)} attacks ×0</small>`; }
@@ -8833,7 +8838,7 @@ async function tlAttack(z, force) {                                // force: one
     big(t, "no"); tlSnd("hit"); setTimeout(() => tlMp3("laugh"), 250);
     if (!lowMotion()) { document.body.classList.remove("tlhurt"); void document.body.offsetWidth; document.body.classList.add("tlhurt"); setTimeout(() => document.body.classList.remove("tlhurt"), 500); }
   }
-  scheduleSave(); checkAch(); fin(pick === "fridge" && !res.ok ? 1300 : 950);
+  scheduleSave(); checkAch(); fin(pick === "gfridge" && res.ok ? 2800 : (pick === "fridge" || pick === "gfridge") && !res.ok ? 1300 : 950);
   if (dmg || chg) rpc("rng_raid_parry", { p_token: token, p_raid: rid, p_dmg: dmg, p_chg: chg }).then(({ data: d }) => {
     if (!d || !d.ok) { if (d && d.raid) setRaid(d.raid); return; }
     if (d.shot > 0) { state.raid.gcf += 1; if (state.raid.tlg && d.raid && state.raid.tlg.id === d.raid.id) state.raid.tlg.n = Number(d.raid.gc) || state.raid.tlg.n; tlShot(d.shot, true, !!d.final); }
@@ -8926,8 +8931,9 @@ function qte(kind, o = {}) {
     } else {                                                       // decoy: don't touch it (the fridge: as long as he asks)
       const W = o.w || 1300 * s; el.style.setProperty("--t", W + "ms");
       el.innerHTML = head + (o.fridge ? `<div class="qf"><i class="t"></i><i class="b"></i></div>` : `<div class="qp"><b>${Q.g}</b></div>`) + `<i class="qt-bar"><u></u></i>`;
-      on("pointerdown", (e) => { e.preventDefault(); end(false); }); key((e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); end(false); } });
-      at(W, () => end(true, false));
+      if (o.open) el.classList.add("qo");                           // 09.12. Gibbler's fridge: OPEN IT (a tap wins, waiting loses)
+      on("pointerdown", (e) => { e.preventDefault(); end(!!o.open); }); key((e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); end(!!o.open); } });
+      at(W, () => end(!o.open, false));
     }
     pad.appendChild(el); void el.offsetWidth; el.classList.add("go");
     qSnd(kind === "zero" ? "whoosh" : kind === "minus" ? "charge" : kind === "times" ? "stars" : kind === "divide" ? "slash" : kind === "root" ? "cage" : kind === "bigger" ? "blip" : "tick");
