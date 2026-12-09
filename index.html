@@ -2906,13 +2906,13 @@ html.tlwarn #raidhud .tlwho .tl-f { box-shadow: 0 0 0 2px #ff3048, 0 0 12px #ff3
 .qd-l .qd-ar, .qd-l .qd-sl { rotate: 180deg; } .qd-u .qd-ar, .qd-u .qd-sl { rotate: -90deg; } .qd-d .qd-ar, .qd-d .qd-sl { rotate: 90deg; }
 .qte.ok .qd-g { animation: q-cut .5s ease-out forwards; } .qte.no .qd-g { animation: q-smash .45s ease-out forwards; }
 @keyframes q-cut { 50% { transform: scale(1.2) rotate(-12deg); filter: brightness(2); } 100% { transform: scale(.4) rotate(40deg); opacity: 0; } }
-.qr { position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; margin: -85px 0 0 -85px; pointer-events: none; }
+.qrc { position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; margin: -85px 0 0 -85px; pointer-events: none; }
 .qr-g { position: absolute; inset: 0; display: grid; place-items: center; font: 900 96px/1 system-ui, sans-serif; }
 .qr-cage { position: absolute; inset: -6px; border-radius: 50%; border: 4px solid var(--q3);
   background: repeating-conic-gradient(from 0deg, rgb(255 255 255 / .55) 0 2deg, transparent 2deg 30deg), radial-gradient(circle, transparent 30%, rgb(255 255 255 / .4) 31% 32%, transparent 33% 55%, rgb(255 255 255 / .4) 56% 57%, transparent 58%); transform: translateY(-50vh); }
 .qte.go .qr-cage { animation: q-slam .32s cubic-bezier(.6,0,.9,.6) forwards; }
 @keyframes q-slam { 80% { transform: translateY(6px); } 100% { transform: none; } }
-.qr.hit { animation: q-rattle .12s linear; }
+.qrc.hit { animation: q-rattle .12s linear; }
 @keyframes q-rattle { 25% { transform: translate(-4px, 1px) rotate(-2deg); } 75% { transform: translate(4px, -1px) rotate(2deg); } }
 .qte.ok .qr-cage { animation: q-break .45s ease-out forwards; }
 @keyframes q-break { to { transform: translateY(40vh) rotate(25deg); opacity: 0; } }
@@ -4410,7 +4410,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "05aee4c7afdb";                                  // filled in by build_site.py
+const BUILD = "8ac36bb35f39";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -8880,8 +8880,8 @@ function qte(kind, o = {}) {
       at(W, () => end(false));
     } else if (kind === "root") {                                  // a cage: mash to break out
       const N = o.n || 10, W = 2300 * s; el.style.setProperty("--t", W + "ms");
-      el.innerHTML = head + `<div class="qr"><i class="qr-cage"></i><b class="qr-g">${Q.g}</b></div><i class="qt-bar mash"><u></u></i>`;
-      let c = 0; const bar = el.querySelector(".qt-bar u"), cage = el.querySelector(".qr");
+      el.innerHTML = head + `<div class="qrc"><i class="qr-cage"></i><b class="qr-g">${Q.g}</b></div><i class="qt-bar mash"><u></u></i>`;
+      let c = 0; const bar = el.querySelector(".qt-bar u"), cage = el.querySelector(".qrc");
       const tap = () => { c++; bar.style.width = (100 * c / N).toFixed(1) + "%"; cage.classList.remove("hit"); void cage.offsetWidth; cage.classList.add("hit"); qSnd("mash", c);
         if (c >= N) end(true, now() <= 0.5 * W); };
       on("pointerdown", (e) => { e.preventDefault(); tap(); }); key((e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); tap(); } });
