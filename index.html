@@ -4410,7 +4410,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "930774ff46dd";                                  // filled in by build_site.py
+const BUILD = "05aee4c7afdb";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -5531,8 +5531,8 @@ const PATCHES = [{
     ["???", ["Offer parts of the prism to resurrect the ded god"]],
     ["Raid Boss Fight", ["8 boss variants: bosses have a chance to come back in new colors"]],
     ["Balance", ["Bosses get 1.3× stronger per defeat (was 1.8×)"]],
-    ["Upgrades", ["New weapon: Big Fucking Clock"]],
-    ["Quests", ["5th quest slot at LV 95 (Epic+)"]],
+    ["Upgrades", ["New weapon: The BFC"]],
+    ["Quests", ["5th quest slot at LV 95", "Added 11 new quests"]],
     ["Loot", ["New loot box", "New cosmetic set", "3 new reactions", "New items: Faroozle's Minion, Marty Party Potion"]],
     ["Achievements", ["11 new achievements"]],
   ],
