@@ -5454,15 +5454,7 @@ $("cards").addEventListener("click", (e) => {
   checkAch();
 });
 document.addEventListener("keydown", (e) => {
-  if ((e.key === " " || e.key === "Enter") && view === "roll" && !/TEXTAREA|BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); onRoll(); return; }
-  // 09.12. (Nico) desktop keys: Space rolls (also with a tab button focused), R = normal ↔ raid, Q = Quests, S = Shop
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || /TEXTAREA|INPUT|SELECT/.test(e.target.tagName) || e.target.isContentEditable) return;
-  if (!$("settings").hidden || !$("patch").hidden || (typeof tlBusy !== "undefined" && tlBusy)) return;
-  const k = e.key.toLowerCase();
-  if (k === " " && view === "roll") { e.preventDefault(); onRoll(); }
-  else if (k === "r") { if (raidMode) { leaveRaid(); setView("roll"); } else enterRaid(); }
-  else if (k === "q") { questTab = "q"; setView("quests"); renderQuests(); window.scrollTo({ top: 0 }); }
-  else if (k === "s") { setView("shop"); window.scrollTo({ top: 0 }); }
+  if ((e.key === " " || e.key === "Enter") && view === "roll" && !/TEXTAREA|BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); onRoll(); }
 });
 document.querySelector(".seg").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) { setView(b.dataset.view); window.scrollTo({ top: 0 }); } });
 window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
