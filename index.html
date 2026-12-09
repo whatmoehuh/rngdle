@@ -4409,7 +4409,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "88d0e9ea6bd2";                                  // filled in by build_site.py
+const BUILD = "47d9b5eb06bb";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -9052,7 +9052,7 @@ function tlFinale() {
 /* ================= v1.8 BOSS VARIANTS (Nico 08.12.: per prism colour a recoloured variant of every boss with a quirky ability; 08.12. evening: all 8 =
    Nico's 5 + Claude's 3; which colour gets which = Claude's pick) =================
    Only on a rebeat (Nico 09.12.: that boss was already beaten this week): then a variant with 50 %, always when the boss before wasn't one (server rng_raid_part); HP × 1.6 (Berserk × 3.2). Clocks run from the summon.
-   💢 BERSERK (red): every 5 min a 1 min BERSERK, your hits ×3 (server clamp ×3).
+   💢 BERSERK (red): every 4 min a 1 min BERSERK (09.12. hotfix: was 5), your hits ×3 (server clamp ×3), rolls take half the time (server; stacks with a party).
    🍔 HUNGRY (orange): eats your Trash instead of healing and naps: FOOD COMA, your hits ×2 for 10 s (this phone); awake it eats a hit now and then (15 %: ×0).
    ⚡ ELECTRIC (yellow): every attack builds static; the 7th attack ZAPS ×3. A Trash roll shorts it out (back to 0, +2 s).
    🥦 HEALTHY (green): heals 0.5 % of its HP every 15 min (server rng_var_tick).
@@ -9064,7 +9064,7 @@ const VARIANTS = { red: { n: "BERSERK", e: "💢" }, orange: { n: "HUNGRY", e: "
   blue: { n: "FROSTY", e: "🧊" }, violet: { n: "COWARDLY", e: "🐔" }, light: { n: "TICKLISH", e: "🪶" }, dark: { n: "UNDYING", e: "💀" } };
 const V_SHORT = { gibbler: "GIBBLER", bosco: "BOSCO", bling: "BLING BROTHERS" };
 const V_TICKLE = { COMMON: 3, UNCOMMON: 2, RARE: 1.5, EPIC: 1, ANOMALY: 0.5, MYTHIC: 0.5 }, V_COMA_MS = 10000, V_CHOMP = 0.15, V_ZAP = 7, V_ZAP_X = 3;
-const V_BZ = 300000, V_BZ_ON = 60000, V_BZ_X = 3, V_HEAL = 900000, V_FRZ = 600000;   // Berserk every 5 min for 1 min · Healthy every 15 min · Frosty every 10 min
+const V_BZ = 240000, V_BZ_ON = 60000, V_BZ_X = 3, V_HEAL = 900000, V_FRZ = 600000;   // Berserk: 3 min wait, then 1 min (09.12. hotfix, was 4) + half roll time (server) · Healthy every 15 min · Frosty every 10 min
 const vKey = (r = raid) => (r && r.variant && VARIANTS[r.variant] && r.boss !== "timelord" ? r.variant : "");
 const vLabel = (v) => (v === "dark" && raid && raid.rez ? { n: "UNDED", e: "🧟" } : VARIANTS[v]);
 const vName = (id, base, short) => { const v = raid && raid.boss === id ? vKey() : ""; return v ? `${vLabel(v).n} ${short || V_SHORT[id]}` : base; };
@@ -9140,7 +9140,7 @@ function vFinish(R, more) {
   else if (all.some((h) => h.chomp)) { pop("chomp low", `<small>🍔 CHOMP</small>×0`, 1600); vSnd("chomp"); }
   else if (all.some((h) => h.coma)) pop("coma low", `<small>😴 FOOD COMA</small>×2`, 1300);
   const tk = all.find((h) => h.tk > 1); if (tk) { pop("tick", `<small>🪶 HEHEHE</small>×${tk.tk}`, 1500); vSnd("giggle"); }
-  if (all.some((h) => h.bz)) { pop("bz low", `<small>💢 BERSERK</small>×${V_BZ_X}`, 1500); vSnd("rage"); }
+  if (all.some((h) => h.bz)) { pop("bz low", `<small>💢 BERSERK</small>×${V_BZ_X}`, 1500); vSnd("rage", 0.5); }
   const ice = all.reduce((a, h) => a + (h.ice || 0), 0); if (ice) { pop("ice low", `<small>🧊 ICE</small>−${fmt(ice)}`, 1500); vSnd("ice"); }
   if (raidMode) updateHud();
 }
@@ -9152,7 +9152,7 @@ function vSync(was) {
   else if (raid.fled && raid.fight && !was.fight) notify(`${e(VARIANTS.violet.e)}<span class="lvt"><b>${esc(B.big)} is back</b><span>${B.e} ⚔️</span></span>`);
   if (raid.rez && !was.rez) { notify(`${e("🧟")}<span class="lvt"><b>${esc(B.big)}</b><span>25% HP</span></span>`); vSnd("rise"); if (raidMode && view === "roll") vPop("rise", `<small>💀 IT RISES</small>🧟`, 2200); }
 }
-function vSnd(kind) {
+function vSnd(kind, vol = 1) {
   if (!fxOn() || document.hidden) return;
   const c = audio(); if (!c || c.state !== "running") return;
   const t = c.currentTime + 0.005, out = fxBus(c);
@@ -9162,7 +9162,7 @@ function vSnd(kind) {
   else if (kind === "short") { nz(3000, 0, 0.25, 0.2); tone("square", 220, 60, 0, 0.3, 0.06); }
   else if (kind === "chomp") { [0, 0.16].forEach((a) => { tone("sine", 180, 70, a, 0.1, 0.5); nz(900, a, 0.06, 0.25); }); }
   else if (kind === "giggle") { [0, 0.11, 0.22, 0.33].forEach((a, j) => tone("triangle", 880 - j * 40, 1180 - j * 40, a, 0.08, 0.06)); }
-  else if (kind === "rage") { tone("sawtooth", 70, 55, 0, 0.7, 0.12); tone("sawtooth", 104, 82, 0, 0.7, 0.08); nz(400, 0, 0.6, 0.3); }
+  else if (kind === "rage") { tone("sawtooth", 70, 55, 0, 0.7, 0.05 * vol); tone("sawtooth", 104, 82, 0, 0.7, 0.03 * vol); nz(400, 0, 0.6, 0.12 * vol); }   // 09.12. hotfix (Nico): quieter
   else if (kind === "ice") { tone("sine", 2900, 2850, 0, 0.35, 0.08); tone("sine", 4350, 4300, 0.04, 0.25, 0.05); nz(7000, 0, 0.08, 0.12); }
   else if (kind === "flee") { nz(1200, 0, 0.5, 0.2); tone("sine", 300, 1400, 0, 0.45, 0.06); [0, 0.09, 0.18, 0.27].forEach((a) => tone("square", 520, 520, 0.45 + a, 0.04, 0.03)); }
   else if (kind === "rise") { tone("sine", 110, 220, 0, 1.4, 0.2); tone("triangle", 165, 330, 0.1, 1.3, 0.06); nz(300, 0, 1.2, 0.25); }

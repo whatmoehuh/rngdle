@@ -3777,3 +3777,64 @@ notify pgrst, 'reload schema';
 
 -- Everyone needs 1.8.0 (older pages would show the Time Lord as a Gibbler and know nothing of prisms or variants).
 update public.rng_meta set min_ver = greatest(min_ver, 10800) where id;
+
+-- ===== 09.12.2026 hotfix: BERSERK (red variant / red goon) rolls take half the time, stacks with a party; 3 min between berserks. =====
+-- Raid attack (09.12. hotfix: BERSERK = half roll time, 3 min wait + 1 min; 04.12. prestige speed; 1.8: the Time Lord counts as the raid that is on, whatever the week).
+create or replace function public.rng_raid_roll(p_token text, p_ver int default null, p_rev int default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  sv jsonb;
+  fr int; mr int; xp numeric; pr int; lv int;
+  cd numeric;
+  nxt timestamptz;
+  k int;
+  u numeric;
+  e numeric;
+  pi json;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if p_ver < (select min_ver from public.rng_meta) then raise exception 'update_required'; end if;
+  sv := (select data from public.rng_saves where account_id = a);
+  if p_rev < coalesce((sv ->> 'rev')::int, 0) then return json_build_object('ok', false, 'stale', true); end if;
+  if not coalesce((select r.spawned_at is not null and r.won_at is null and now() < r.ends_at
+                   from public.rng_raids r where r.id = public.rng_raid_cur()), false) then
+    return json_build_object('ok', false, 'over', true, 'raid', public.rng_raid_info(a));
+  end if;
+  pi := public.rng_party_info(a);
+  nxt := (select next_raid_at from public.rng_accounts where id = a);
+  if nxt > now() then
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  fr := least(10, greatest(0, coalesce((sv -> 'up' ->> 'fr')::int, 0)));
+  mr := least(15, greatest(0, coalesce((sv -> 'up' ->> 'mr')::int, 0)));
+  cd := 10 - (array[0, 1, 1.5, 2, 2.5, 3.5, 4, 4.5, 5, 6, 7.5])[fr + 1];           -- Faster Rolls I–X
+  xp := case when jsonb_typeof(sv -> 'xp') = 'number' then (sv ->> 'xp')::numeric else 0 end;
+  pr := case when jsonb_typeof(sv -> 'pres') = 'number' then least(10, greatest(0, floor((sv ->> 'pres')::numeric)::int)) else 0 end;
+  lv := (select count(*) from unnest(array[22100000, 118000000, 312000000, 333000000, 356000000, 380000000, 406000000, 433000000,
+                                           463000000, 495000000, 529000000, 565000000, 604000000]) t where xp >= t);
+  lv := (array[1, 50, 75, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100])[lv + 1];
+  lv := least(lv, 90 + pr);
+  if pr > 0 then lv := greatest(lv, 89 + pr); end if;
+  cd := cd - 0.1 * least(10, greatest(0, lv - 89));
+  if coalesce((select party_until > now() from public.rng_meta), false) then cd := cd / 2; end if;   -- Party Potion
+  if coalesce((select case when r.boss = 'timelord' then r.g_at is not null and r.g_brk is null and public.rng_tl_gcol(r.g_n) = 'red'
+                            else r.variant = 'red' and now() - r.spawned_at >= interval '4 min'
+                                 and mod(extract(epoch from now() - r.spawned_at)::numeric, 240) < 60 end
+                 from public.rng_raids r where r.id = public.rng_raid_cur()), false) then
+    cd := cd / 2;                                                                -- 09.12. hotfix: BERSERK halves it too (stacks with a party)
+  end if;
+  update public.rng_accounts set next_raid_at = now() + make_interval(secs => cd) where id = a and next_raid_at <= now();
+  if not found then
+    nxt := (select next_raid_at from public.rng_accounts where id = a);
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  u := random();
+  e := (array[1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.65, 1.8, 2, 2.25, 2.5, 2.75, 3, 3.33, 3.67, 4])[mr + 1];
+  k := floor(e)::int + (u < e - floor(e))::int;
+  return json_build_object('ok', true,
+    'numbers', (select json_agg(floor(random() * 1000001)::int) from generate_series(1, k)),
+    'wait_ms', ceil(cd * 1000), 'party', pi -> 'party', 'joined', pi -> 'joined');
+end $$;
+revoke all on function public.rng_raid_roll(text, int, int) from public;
+grant execute on function public.rng_raid_roll(text, int, int) to anon, authenticated;
