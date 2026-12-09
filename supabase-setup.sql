@@ -2817,3 +2817,963 @@ revoke all on function public.rng_raid_break(text, bigint, int, int) from public
 grant execute on function public.rng_raid_break(text, bigint, int, int) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ============================================================================
+-- RNGdle Pocket v1.8.0: THE TIME LORD (raid boss 5, the final boss) + prisms (the ??? tab) + boss variants + scaling 1.3×
+-- Run it together with the 1.8.0 game push (APP_VERSION 1.8.0): the last line makes everyone update.
+--
+-- Prisms (Nico 08.12.): 8 prisms, the 6 rainbow colours + Light + Dark, very rare drops (the phone decides the chance, like
+--   raid parts), found for the whole server. They always come in this order: red, orange, yellow, green, blue, violet, light,
+--   dark. 08.12. evening (Nico): only found while fighting a boss variant (raid attacks on it; the server takes a find while a
+--   variant fights or up to 10 min after). 09.12. (Nico): a part rolled in a fight comes at the END of that fight (beaten or the
+--   week ended), max 1 per player per fight (rng_prism_pend → rng_prism_deliver); the boss brings it on the finder's phone
+--   (rng_prism_got = shown + 500 prisms paid). With the 8th on the altar THE TIME LORD comes by himself as soon as no boss is
+--   fighting: the boss is beaten or the week ended (not when a COWARDLY boss fled; rng_tl_check, run with every raid info). The prisms are used up.
+-- The Time Lord: 2,629,746 HP (a month in seconds), always (Nico 09.12.). He leaves after 7 days if he
+--   isn't beaten (Nico 08.12.; the prisms are used up either way). While he is here the weekly bosses wait (no parts drop,
+--   part hunts in progress stay). He gets older in 3 ages (the HP minus 1 split in thirds; an age never comes back: heals stop
+--   at the start of the age he is on). The last HP: immune, every attack adds 1 to the Paradox; only the Paradox's shot ends
+--   him ("time's up"). Paradox (0–100, for everyone): parries add 1–3, attacks on the last HP add 1; at 100 it fires at once:
+--   0.5 % of his HP (or the final shot).
+-- His goons (Nico 09.12.: they change more often, they are variants): one of the four ded gods in a prism colour guards him,
+--   with that variant's ability. His clock brings the next one every 3 min (young), 2 min, 1 min (old); a new age = a new goon
+--   at once; none on the last HP. Goon n: colour = the altar ring clockwise from 12 (light, red, orange, yellow, dark, green,
+--   blue, violet), boss = Gibbler, Bosco, Spider, Bling Brothers shifted by one every full turn. Every goon has a bar (h / 1750
+--   per minute of its clock; Nico 09.12.: more HP, was / 3500); hits count on it and on him. Broken = he is EXPOSED (your hits ×2) until the next goon. Server
+--   abilities: red BERSERK (clamp × 3), green HEALTHY (its bar heals 5 % every 15 s), blue FROSTY (ice = a quarter of its bar
+--   takes the hits first; those never reach him), violet COWARDLY (at half its bar it runs: the next goon comes now), dark
+--   UNDYING (breaks once, rises with 25 %). The phone does Ticklish / Hungry / Electric / Berserk ×3 / EXPOSED ×2.
+-- Boss variants (Nico 08.12. evening + 09.12.): only on a rebeat (that boss was already beaten this week); then a variant
+--   with 50 %, and always when the boss before was not one;
+--   one of 8 colours at random. Variants: × 1.6 HP (Berserk × 3.2) in place of that fight's × 1.3 step (Nico 09.12.). Phone: recolour + Ticklish / Hungry / Electric / the
+--   Berserk ×3; server: red BERSERK (clamp × 3), green HEALTHY (heals 0.5 % HP every 15 min), blue FROSTY (ice shield 1 % HP,
+--   refreezes every 10 min), violet COWARDLY (at 50 % HP it flees once: its parts must be found again, it comes back at 50 %),
+--   dark UNDYING (dies once, rises again as UNDED with 25 % HP). Clocks run from the summon (rng_var_tick).
+-- Scaling (Nico 08.12. evening): every weekly boss × 1.3 per own win (the Time Lord always the same, Nico 09.12.) (was × 1.8 live, × 1.5 in the first draft).
+-- Reactions "tlstab", "tlfridge", "tldead" (09.12.: no "timelord" one) (Time Box loot, owned as "rx:<kind>").
+-- Safe to run twice.
+-- ============================================================================
+
+alter table public.rng_raids add column if not exists variant text;                        -- boss variant colour (null = normal)
+alter table public.rng_raids add column if not exists chg int not null default 0;          -- Paradox charge (0–100)
+alter table public.rng_raids add column if not exists gc_n int not null default 0;         -- Paradox shots in this raid
+alter table public.rng_raids add column if not exists gc_by uuid references public.rng_accounts(id) on delete set null;
+alter table public.rng_raids add column if not exists gc_at timestamptz;
+alter table public.rng_raids add column if not exists gc_dmg int not null default 0;       -- the last shot's damage
+alter table public.rng_raids add column if not exists v_n int not null default 0;          -- HEALTHY: heals done · FROSTY: shield round
+alter table public.rng_raids add column if not exists v_sh int not null default 0;         -- FROSTY: shield used this round
+alter table public.rng_raids add column if not exists fled_at timestamptz;                 -- COWARDLY: when it fled (once)
+alter table public.rng_raids add column if not exists rez_at timestamptz;                  -- UNDYING: when it rose as UNDED (once)
+alter table public.rng_raids add column if not exists g_n int not null default 0;          -- the Time Lord's goon: its number (colour + boss follow from it)
+alter table public.rng_raids add column if not exists g_at timestamptz;                    -- when it came (null = none: not yet, or the last HP)
+alter table public.rng_raids add column if not exists g_z int not null default 0;          -- his age when it came (its clock: 3 / 2 / 1 min)
+alter table public.rng_raids add column if not exists g_hp int not null default 0;         -- its bar
+alter table public.rng_raids add column if not exists g_dmg int not null default 0;        -- damage on its bar
+alter table public.rng_raids add column if not exists g_sh int not null default 0;         -- FROSTY: ice left
+alter table public.rng_raids add column if not exists g_hl int not null default 0;         -- HEALTHY: heals done
+alter table public.rng_raids add column if not exists g_rez boolean not null default false;   -- UNDYING: rose once
+alter table public.rng_raids add column if not exists g_brk timestamptz;                   -- broken (he is EXPOSED until the next goon)
+alter table public.rng_raid_fighters add column if not exists parry_at timestamptz;
+alter table public.rng_raid_fighters add column if not exists parries int not null default 0;
+
+create table if not exists public.rng_prisms (
+  id         bigserial primary key,
+  color      text not null,
+  account_id uuid references public.rng_accounts(id) on delete set null,   -- who found it
+  req        text,
+  at         timestamptz not null default now(),
+  raid_id    bigint references public.rng_raids(id) on delete set null      -- offered to this Time Lord (null = on the altar)
+);
+create index if not exists rng_prisms_altar on public.rng_prisms (raid_id, id);
+alter table public.rng_prisms enable row level security;
+revoke all on public.rng_prisms from anon, authenticated;
+-- 09.12. (Nico): a part rolled in a fight waits here until that fight is over (max 1 per player per fight), then goes on the
+-- altar (rng_prism_deliver). from_raid = the fight it was rolled in (its boss brings it); paid_at = the finder's phone showed it
+-- and paid the 500 prisms (rng_prism_got).
+create table if not exists public.rng_prism_pend (
+  account_id uuid not null references public.rng_accounts(id) on delete cascade,
+  raid_id    bigint not null references public.rng_raids(id) on delete cascade,
+  req        text,
+  at         timestamptz not null default now(),
+  primary key (account_id, raid_id)
+);
+alter table public.rng_prism_pend enable row level security;
+revoke all on public.rng_prism_pend from anon, authenticated;
+alter table public.rng_prisms add column if not exists from_raid bigint references public.rng_raids(id) on delete set null;
+alter table public.rng_prisms add column if not exists paid_at timestamptz;
+update public.rng_prisms set paid_at = at where paid_at is null and from_raid is null;     -- found the old way (paid at once)
+
+-- Boss HP: weekly bosses base × 1.3^(wins of that boss in week w); the Time Lord always 2,629,746 (Nico 09.12.).
+create or replace function public.rng_boss_hp(b text, w date default public.rng_wk()) returns int
+  language sql stable security definer set search_path = public as $$
+  select least(2000000000, round(case when b = 'timelord'
+    then 2629746
+    else (case b when 'bosco' then 77777 when 'spider' then 198500 when 'bling' then 365247 else 20457 end)
+         * power(1.3, (select count(*) from public.rng_raids where boss = b and won_at is not null and wk = w)) end))::int $$;
+revoke all on function public.rng_boss_hp(text, date) from public, anon, authenticated;
+
+-- Variant HP: × 1.6, BERSERK (red) × 3.2 (Nico: twice the 1.6).
+create or replace function public.rng_var_x(v text) returns numeric
+  language sql immutable as $$ select case when v is null then 1.0 when v = 'red' then 3.2 else 1.6 end $$;
+revoke all on function public.rng_var_x(text) from public, anon, authenticated;
+
+-- 09.12. (Nico): a variant's step replaces the normal × 1.3 step: base × 1.3^(wins − 1) × 1.6 (Berserk × 3.2); normal bosses base × 1.3^wins.
+create or replace function public.rng_raids_hp() returns trigger
+  language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if new.boss in ('gibbler', 'bosco', 'spider', 'bling') and new.variant is not null then
+    n := (select count(*) from public.rng_raids where boss = new.boss and won_at is not null and wk = new.wk);
+    new.hp := least(2000000000, round((case new.boss when 'bosco' then 77777 when 'spider' then 198500 when 'bling' then 365247 else 20457 end)
+                * power(1.3, greatest(0, n - 1)) * public.rng_var_x(new.variant)))::int;
+  elsif new.boss in ('gibbler', 'bosco', 'spider', 'bling', 'timelord') then
+    new.hp := public.rng_boss_hp(new.boss, new.wk);
+  end if;
+  if new.boss = 'bling' and new.bro is null then new.bro := array[0, 0, 0]; end if;
+  return new;
+end $$;
+revoke all on function public.rng_raids_hp() from public, anon, authenticated;
+
+-- Which weekly boss comes next in week w (the Time Lord doesn't count): the newest weekly raid's boss while it isn't beaten,
+-- else the next one in the circle Gibbler → Bosco → Spider → Bling Brothers → Gibbler. No raid yet = the Gibbler.
+create or replace function public.rng_raid_next(w date) returns text
+  language sql stable security definer set search_path = public as $$
+  select coalesce((select case when r.won_at is null then r.boss when r.boss = 'gibbler' then 'bosco' when r.boss = 'bosco' then 'spider'
+                               when r.boss = 'spider' then 'bling' else 'gibbler' end
+                   from public.rng_raids r where r.wk = w and r.boss <> 'timelord' order by r.id desc limit 1), 'gibbler') $$;
+revoke all on function public.rng_raid_next(date) from public, anon, authenticated;
+
+-- The raid everyone sees: the Time Lord while he is here; after his defeat he stays on screen for 30 min (unless a weekly
+-- boss is fighting by then); else this week's newest weekly raid.
+create or replace function public.rng_raid_cur() returns bigint
+  language plpgsql stable security definer set search_path = public as $$
+declare tl bigint; wr bigint; tw bigint;
+begin
+  tl := (select id from public.rng_raids where boss = 'timelord' and spawned_at is not null and won_at is null and now() < ends_at order by id desc limit 1);
+  if tl is not null then return tl; end if;
+  wr := (select id from public.rng_raids where wk = public.rng_wk() and boss <> 'timelord' order by id desc limit 1);
+  tw := (select id from public.rng_raids where boss = 'timelord' and won_at > now() - interval '30 minutes' order by won_at desc limit 1);
+  if tw is not null and not coalesce((select spawned_at is not null and won_at is null and now() < ends_at from public.rng_raids where id = wr), false) then
+    return tw;
+  end if;
+  return wr;
+end $$;
+revoke all on function public.rng_raid_cur() from public, anon, authenticated;
+
+-- The Time Lord's ages: 0–2, 3 = the last HP. h = his HP; (h − 1) is split in thirds (same sums on the phone: tlB()).
+create or replace function public.rng_tl_seg(h int, d int) returns int
+  language sql immutable as $$
+  select count(*)::int from unnest(array[1, 2, 3]) c where d >= ((h - 1)::bigint * c / 3) $$;
+create or replace function public.rng_tl_floor(h int, d int) returns int
+  language sql immutable as $$
+  select coalesce(max(f), 0)::int from (select ((h - 1)::bigint * c / 3) f from unnest(array[0, 1, 2, 3]) c) x where f <= d $$;
+revoke all on function public.rng_tl_seg(int, int) from public, anon, authenticated;
+revoke all on function public.rng_tl_floor(int, int) from public, anon, authenticated;
+
+-- His goons (09.12.): goon n's colour (the altar ring clockwise from 12) and boss (shifted by one every full turn), its clock
+-- (seconds, by his age) and its bar. Same on the phone: tlGCol(), tlGBoss(), TL_GLEN, tlGHp().
+create or replace function public.rng_tl_gcol(n int) returns text
+  language sql immutable as $$ select (array['light', 'red', 'orange', 'yellow', 'dark', 'green', 'blue', 'violet'])[1 + (n % 8)] $$;
+create or replace function public.rng_tl_gboss(n int) returns text
+  language sql immutable as $$ select (array['gibbler', 'bosco', 'spider', 'bling'])[1 + ((n + n / 8) % 4)] $$;
+create or replace function public.rng_tl_glen(z int) returns int
+  language sql immutable as $$ select case when z <= 0 then 180 when z = 1 then 120 else 60 end $$;
+create or replace function public.rng_tl_ghp(h int, z int) returns int
+  language sql immutable as $$ select greatest(1, round(h::numeric * (case when z <= 0 then 3 when z = 1 then 2 else 1 end) / 1750))::int $$;
+revoke all on function public.rng_tl_gcol(int) from public, anon, authenticated;
+revoke all on function public.rng_tl_gboss(int) from public, anon, authenticated;
+revoke all on function public.rng_tl_glen(int) from public, anon, authenticated;
+revoke all on function public.rng_tl_ghp(int, int) from public, anon, authenticated;
+
+-- Goon n comes at t (his age z): a full bar, FROSTY's ice, nothing broken.
+create or replace function public.rng_tl_gnew(rid bigint, n int, t timestamptz, z int) returns void
+  language sql security definer set search_path = public as $$
+  update public.rng_raids set g_n = n, g_at = t, g_z = z, g_hp = public.rng_tl_ghp(hp, z), g_dmg = 0,
+    g_sh = case when public.rng_tl_gcol(n) = 'blue' then greatest(1, public.rng_tl_ghp(hp, z) / 4) else 0 end,
+    g_hl = 0, g_rez = false, g_brk = null where id = rid $$;
+revoke all on function public.rng_tl_gnew(bigint, int, timestamptz, int) from public, anon, authenticated;
+
+-- His clock, applied when someone looks or hits (rng_var_tick): the first goon comes with the summon; when its time is up the
+-- next one comes (missed turns are skipped, nothing happens while nobody looks); he aged = a new goon at once; the last HP =
+-- no goon. HEALTHY's bar heals 5 % every 15 s while it stands. Takes the row lock only when something changes.
+create or replace function public.rng_tl_tick(rid bigint) returns void
+  language plpgsql security definer set search_path = public as $$
+declare
+  r public.rng_raids;
+  z int;
+  len int;
+  k int;
+begin
+  for pass in 1..2 loop
+    r := (select x from public.rng_raids x where x.id = rid);
+    if r.id is null or r.boss <> 'timelord' or r.spawned_at is null or r.won_at is not null or now() >= r.ends_at then return; end if;
+    z := public.rng_tl_seg(r.hp, r.dmg);
+    len := public.rng_tl_glen(z);
+    if z >= 3 then
+      if r.g_at is null then return; end if;
+    elsif r.g_at is not null and r.g_z = z and now() < r.g_at + make_interval(secs => len)
+          and not (public.rng_tl_gcol(r.g_n) = 'green' and r.g_brk is null and floor(extract(epoch from now() - r.g_at) / 15)::int > r.g_hl) then
+      return;                                                                -- nothing to do
+    end if;
+    exit when pass = 2;
+    perform 1 from public.rng_raids where id = rid for update;              -- then look again under the lock
+  end loop;
+  if z >= 3 then                                                             -- the last HP: his goons are gone
+    update public.rng_raids set g_at = null, g_brk = null, g_sh = 0 where id = rid;
+    return;
+  end if;
+  if r.g_at is null then                                                     -- the first goon came with the summon
+    k := greatest(0, floor(extract(epoch from now() - r.spawned_at) / len)::int);
+    perform public.rng_tl_gnew(rid, r.g_n + k, r.spawned_at + make_interval(secs => k * len), z);
+  elsif r.g_z <> z then                                                      -- he aged: a new goon at once
+    perform public.rng_tl_gnew(rid, r.g_n + 1, now(), z);
+  elsif now() >= r.g_at + make_interval(secs => len) then                    -- its time is up
+    k := floor(extract(epoch from now() - r.g_at) / len)::int;
+    perform public.rng_tl_gnew(rid, r.g_n + k, r.g_at + make_interval(secs => k * len), z);
+  end if;
+  r := (select x from public.rng_raids x where x.id = rid);
+  if public.rng_tl_gcol(r.g_n) = 'green' and r.g_brk is null then           -- HEALTHY
+    k := floor(extract(epoch from now() - r.g_at) / 15)::int;
+    if k > r.g_hl then
+      update public.rng_raids set g_dmg = greatest(0, g_dmg - (k - g_hl) * greatest(1, round(g_hp * 0.05)::int)), g_hl = k where id = rid;
+    end if;
+  end if;
+end $$;
+revoke all on function public.rng_tl_tick(bigint) from public, anon, authenticated;
+
+-- The Paradox fires when it is full (the caller holds the raid row lock). Returns the shot's damage (0 = not full).
+create or replace function public.rng_tl_fire(rid bigint, a uuid) returns int
+  language plpgsql security definer set search_path = public as $$
+declare
+  h int := (select hp from public.rng_raids where id = rid);
+  d0 int := (select dmg from public.rng_raids where id = rid);
+  shot int;
+begin
+  if coalesce((select chg from public.rng_raids where id = rid), 0) < 100 then return 0; end if;
+  shot := case when d0 >= h - 1 then h - d0 else least(h - 1 - d0, greatest(1, round(h * 0.005)::int)) end;   -- the last HP: the final shot
+  update public.rng_raids set chg = 0, gc_n = gc_n + 1, gc_by = a, gc_at = now(), gc_dmg = shot, dmg = least(hp, dmg + shot) where id = rid;
+  insert into public.rng_raid_fighters (raid_id, account_id, rolls, dmg) values (rid, a, 0, shot)
+    on conflict (raid_id, account_id) do update set dmg = rng_raid_fighters.dmg + excluded.dmg;
+  if d0 + shot >= h then update public.rng_raids set won_at = now(), final_by = a where id = rid; end if;
+  return shot;
+end $$;
+revoke all on function public.rng_tl_fire(bigint, uuid) from public, anon, authenticated;
+
+-- Boss variant clocks (from the summon), applied when someone looks or hits: HEALTHY heals 0.5 % HP every 15 min (the Bling
+-- Brothers: the ones still standing, front first; a knocked-out brother stays down), FROSTY's shield refreezes every 10 min.
+create or replace function public.rng_var_tick(rid bigint) returns void
+  language plpgsql security definer set search_path = public as $$
+declare
+  v text := (select variant from public.rng_raids where id = rid and boss <> 'timelord' and spawned_at is not null and won_at is null and now() < ends_at);
+  sp timestamptz;
+  k int;
+  n int;
+  h int;
+  amt int;
+  cut int;
+  b int[];
+begin
+  if (select boss = 'timelord' from public.rng_raids where id = rid) then perform public.rng_tl_tick(rid); return; end if;   -- 09.12.: his goons' clock
+  if v is null or v not in ('green', 'blue') then return; end if;
+  sp := (select spawned_at from public.rng_raids where id = rid);
+  if v = 'blue' then
+    k := floor(extract(epoch from now() - sp) / 600)::int;
+    update public.rng_raids set v_n = k, v_sh = 0 where id = rid and v_n < k;
+    return;
+  end if;
+  k := floor(extract(epoch from now() - sp) / 900)::int;
+  if k <= (select v_n from public.rng_raids where id = rid) then return; end if;
+  perform 1 from public.rng_raids where id = rid for update;
+  n := (select v_n from public.rng_raids where id = rid);
+  if k <= n then return; end if;
+  h := (select hp from public.rng_raids where id = rid);
+  amt := (k - n) * greatest(1, round(h * 0.005)::int);
+  if (select boss = 'bling' from public.rng_raids where id = rid) then
+    b := coalesce((select bro from public.rng_raids where id = rid), array[0, 0, 0]);
+    for i in 0..2 loop
+      exit when amt <= 0;
+      if b[i + 1] < public.rng_bl_cap(h, i) then cut := least(amt, b[i + 1]); b[i + 1] := b[i + 1] - cut; amt := amt - cut; end if;
+    end loop;
+    update public.rng_raids set bro = b, dmg = least(hp, b[1] + b[2] + b[3]), v_n = k where id = rid;
+  else
+    update public.rng_raids set dmg = greatest(0, dmg - amt), v_n = k where id = rid;
+  end if;
+end $$;
+revoke all on function public.rng_var_tick(bigint) from public, anon, authenticated;
+
+-- 09.12.: parts waiting for the end of their fight go on the altar once it is over (beaten, or the week ended), in the order
+-- they were rolled, the next colour each. A full altar: the rest wait until the Time Lord took the 8 (rng_prism_find counts
+-- waiting parts, so this is rare). Run first in rng_tl_check (the 8th can bring him at once). Never waits for a lock.
+create or replace function public.rng_prism_deliver() returns void
+  language plpgsql security definer set search_path = public as $$
+declare
+  p record;
+  c text;
+begin
+  if not exists (select 1 from public.rng_prism_pend d join public.rng_raids r on r.id = d.raid_id
+                 where r.won_at is not null or now() >= r.ends_at) then return; end if;
+  if not pg_try_advisory_xact_lock(6662) then return; end if;               -- the prism lock (rng_prism_find, rng_prism_got)
+  for p in select d.account_id, d.raid_id, d.req from public.rng_prism_pend d join public.rng_raids r on r.id = d.raid_id
+           where r.won_at is not null or now() >= r.ends_at order by d.at, d.raid_id loop
+    c := (select x from unnest(array['red', 'orange', 'yellow', 'green', 'blue', 'violet', 'light', 'dark']) with ordinality t(x, i)
+          where x not in (select color from public.rng_prisms where raid_id is null) order by i limit 1);
+    exit when c is null;
+    insert into public.rng_prisms (color, account_id, req, from_raid) values (c, p.account_id, p.req, p.raid_id);
+    delete from public.rng_prism_pend where account_id = p.account_id and raid_id = p.raid_id;
+  end loop;
+end $$;
+revoke all on function public.rng_prism_deliver() from public, anon, authenticated;
+
+-- The Time Lord comes by himself: 8 prisms on the altar and no boss fighting (beaten or the week is over; a COWARDLY boss that fled
+-- and isn't beaten yet keeps him waiting, Nico 08.12.). The finder of
+-- the last prism counts as the one who summoned him. Never waits for a lock (a busy lock = the next look does it).
+create or replace function public.rng_tl_check() returns void
+  language plpgsql security definer set search_path = public as $$
+declare
+  w date := public.rng_wk();
+  rid bigint;
+  st uuid;
+begin
+  perform public.rng_prism_deliver();                                        -- 09.12.: parts from fights that are over
+  if (select count(*) from public.rng_prisms where raid_id is null) < 8 then return; end if;
+  if exists (select 1 from public.rng_raids where (spawned_at is not null or fled_at is not null) and won_at is null and now() < ends_at) then return; end if;
+  if not pg_try_advisory_xact_lock(6661) then return; end if;                -- the same lock as raid parts (one summon at a time)
+  if (select count(*) from public.rng_prisms where raid_id is null) < 8 then return; end if;
+  if exists (select 1 from public.rng_raids where (spawned_at is not null or fled_at is not null) and won_at is null and now() < ends_at) then return; end if;
+  st := (select account_id from public.rng_prisms where raid_id is null order by id desc limit 1);
+  insert into public.rng_raids (wk, boss, hp, spawned_at, ends_at, starter) values (w, 'timelord', public.rng_boss_hp('timelord', w), now(), now() + interval '7 days', st);   -- Nico 08.12.: one week to beat him
+  rid := (select id from public.rng_raids where boss = 'timelord' order by id desc limit 1);
+  update public.rng_prisms set raid_id = rid where raid_id is null;
+end $$;
+revoke all on function public.rng_tl_check() from public, anon, authenticated;
+
+-- 09.12.: my parts the phone hasn't shown yet (they came at the end of their fight): id, colour, the boss that brings it
+-- (b), its variant colour (v), giant spider (gi).
+create or replace function public.rng_prism_mine(a uuid) returns json
+  language sql stable security definer set search_path = public as $$
+  select coalesce((select json_agg(json_build_object('id', p.id, 'c', p.color, 'b', r.boss, 'v', r.variant, 'gi', r.giant_at is not null) order by p.id)
+                   from public.rng_prisms p left join public.rng_raids r on r.id = p.from_raid
+                   where p.account_id = a and p.paid_at is null), '[]'::json) $$;
+revoke all on function public.rng_prism_mine(uuid) from public, anon, authenticated;
+
+-- The altar: the prisms on it (in colour order, with who found them), the colours ever found, how many are on it
+-- (09.12.: + 'mine' = my parts the phone hasn't shown yet).
+create or replace function public.rng_prism_info(a uuid) returns json
+  language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'have', coalesce((select json_agg(json_build_object('c', p.color, 'by', ac.display, 'uid', p.account_id,
+                        'ms', floor(extract(epoch from now() - p.at) * 1000)) order by array_position(array['red', 'orange', 'yellow', 'green', 'blue', 'violet', 'light', 'dark'], p.color))
+                      from public.rng_prisms p left join public.rng_accounts ac on ac.id = p.account_id where p.raid_id is null), '[]'::json),
+    'seen', coalesce((select json_agg(distinct color) from public.rng_prisms), '[]'::json),
+    'n', (select count(*) from public.rng_prisms where raid_id is null),
+    'mine', public.rng_prism_mine(a)) $$;
+revoke all on function public.rng_prism_info(uuid) from public, anon, authenticated;
+
+-- A part of the prism dropped on this phone (the phone decides the chance; only raid attacks on a boss variant). 09.12. (Nico):
+-- it comes at the end of that fight, max 1 per player per fight: it waits in rng_prism_pend (the server takes it while the
+-- variant fights or up to 10 min after: a retry). Parts on the altar + waiting ones ≥ 8 = full. p_req makes a retry safe.
+-- p_raid = the fight it was rolled in (null = the one fighting now).
+drop function if exists public.rng_prism_find(text, text);
+create or replace function public.rng_prism_find(p_token text, p_req text, p_raid bigint default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  rid bigint;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform pg_advisory_xact_lock(6662);
+  if exists (select 1 from public.rng_prism_pend where req = p_req and account_id = a)
+     or exists (select 1 from public.rng_prisms where req = p_req and account_id = a) then
+    return json_build_object('ok', true, 'pend', true, 'again', true, 'prisms', public.rng_prism_info(a), 'raid', public.rng_raid_info(a));
+  end if;
+  rid := (select id from public.rng_raids where id = coalesce(p_raid, public.rng_raid_cur()) and variant is not null and boss <> 'timelord'
+          and ((spawned_at is not null and coalesce(won_at, ends_at) > now() - interval '10 minutes') or fled_at > now() - interval '10 minutes'));
+  if rid is null then return json_build_object('ok', false, 'nofight', true, 'prisms', public.rng_prism_info(a)); end if;
+  if exists (select 1 from public.rng_prism_pend where account_id = a and raid_id = rid)
+     or exists (select 1 from public.rng_prisms where account_id = a and from_raid = rid) then
+    return json_build_object('ok', false, 'have', true, 'prisms', public.rng_prism_info(a));     -- max 1 per player per fight
+  end if;
+  if (select count(*) from public.rng_prisms where raid_id is null) + (select count(*) from public.rng_prism_pend) >= 8 then
+    return json_build_object('ok', false, 'full', true, 'prisms', public.rng_prism_info(a));
+  end if;
+  insert into public.rng_prism_pend (account_id, raid_id, req) values (a, rid, p_req);
+  return json_build_object('ok', true, 'pend', true, 'prisms', public.rng_prism_info(a), 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_prism_find(text, text, bigint) from public;
+grant execute on function public.rng_prism_find(text, text, bigint) to anon, authenticated;
+
+-- 09.12.: the finder's phone showed a part that came at the end of its fight (its boss brought it) and pays the 500 prisms.
+-- 'again' = it was marked before (the first answer got lost: the phone pays now).
+create or replace function public.rng_prism_got(p_token text, p_id bigint) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  pid bigint;
+  was timestamptz;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform pg_advisory_xact_lock(6662);
+  pid := (select id from public.rng_prisms where id = p_id and account_id = a);
+  if pid is null then return json_build_object('ok', false); end if;
+  was := (select paid_at from public.rng_prisms where id = pid);
+  if was is null then update public.rng_prisms set paid_at = now() where id = pid; end if;
+  return (select json_build_object('ok', true, 'again', was is not null, 'id', p.id, 'c', p.color, 'b', r.boss, 'v', r.variant, 'gi', r.giant_at is not null)
+          from public.rng_prisms p left join public.rng_raids r on r.id = p.from_raid where p.id = pid);
+end $$;
+revoke all on function public.rng_prism_got(text, bigint) from public;
+grant execute on function public.rng_prism_got(text, bigint) to anon, authenticated;
+
+-- The newest raid as json (1.8: the Time Lord comes first; + variant, Paradox (chg, gc, gc_by / gc_uid / gc_ms / gc_dmg),
+-- 'board' = the raid whose board the Raid tab shows (the newest summoned one this week, or the Time Lord), 'hunt' = the
+-- weekly part hunt while the beaten Time Lord is still on screen, 'tlw' = Time Lord wins ever; 08.12. evening: first the
+-- variant clocks + the Time Lord check; 'age_ms' = ms since the summon (the phone's variant clocks), 'sh' / 'sh_cap' = FROSTY's
+-- shield, 'fled' = COWARDLY fled (its colour shows in the new hunt), 'rez' = UNDYING rose as UNDED).
+create or replace function public.rng_raid_info(a uuid) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare rid bigint;
+  w date := public.rng_wk();
+  n numeric := floor(extract(epoch from now()) * 1000);
+  hr bigint;
+begin
+  perform public.rng_tl_check();
+  rid := public.rng_raid_cur();
+  if rid is null then return null; end if;
+  perform public.rng_var_tick(rid);
+  if (select boss = 'timelord' from public.rng_raids where id = rid) then
+    hr := (select id from public.rng_raids where wk = w and boss <> 'timelord' and spawned_at is null and won_at is null order by id desc limit 1);
+  end if;
+  return (select json_build_object(
+    'id', r.id, 'boss', r.boss, 'hp', r.hp, 'dmg', r.dmg,
+    'variant', case when r.spawned_at is not null or r.fled_at is not null then r.variant end,
+    'age_ms', case when r.spawned_at is null then null else floor(extract(epoch from now() - r.spawned_at) * 1000) end,
+    'sh', case when r.variant = 'blue' and r.spawned_at is not null then greatest(0, greatest(1, round(r.hp * 0.01)::int) - r.v_sh) end,
+    'sh_cap', case when r.variant = 'blue' then greatest(1, round(r.hp * 0.01)::int) end,
+    'fled', r.fled_at is not null,
+    'rez', r.rez_at is not null,
+    'parts', coalesce((select json_agg(p.part order by p.at) from public.rng_raid_parts p where p.raid_id = r.id), '[]'::json),
+    'found', coalesce((select json_object_agg(p.part, json_build_object('by', ac.display, 'uid', p.account_id)) from public.rng_raid_parts p
+                       left join public.rng_accounts ac on ac.id = p.account_id where p.raid_id = r.id), '{}'::json),
+    'hunt', case when hr is null then null else json_build_object('id', hr,
+              'parts', coalesce((select json_agg(p.part order by p.at) from public.rng_raid_parts p where p.raid_id = hr), '[]'::json),
+              'found', coalesce((select json_object_agg(p.part, json_build_object('by', ac.display, 'uid', p.account_id)) from public.rng_raid_parts p
+                                 left join public.rng_accounts ac on ac.id = p.account_id where p.raid_id = hr), '{}'::json)) end,
+    'fight', r.spawned_at is not null and r.won_at is null and now() < r.ends_at,
+    'spawned', case when r.spawned_at is null then null else floor(extract(epoch from r.spawned_at) * 1000) end,
+    'ends', case when r.ends_at is null then null else floor(extract(epoch from r.ends_at) * 1000) end,
+    'won', r.won_at is not null,
+    'giant', r.giant_at is not null,
+    'bro', case when r.boss = 'bling' then to_json(coalesce(r.bro, array[0, 0, 0])) else null end,
+    'brk', case when r.brk_until > now() then r.brk_pct else 0 end,
+    'brk_ms', case when r.brk_until > now() then ceil(extract(epoch from r.brk_until - now()) * 1000) else 0 end,
+    'brks', coalesce((select json_agg(json_build_array((e->>'p')::int, ceil((e->>'u')::numeric - n), e->>'a'))
+                      from jsonb_array_elements(r.brks) e where (e->>'u')::numeric > n), '[]'::json),
+    'chg', case when r.boss = 'timelord' then r.chg else null end,
+    'goon', case when r.boss = 'timelord' and r.g_at is not null and r.won_at is null then json_build_object(          -- 09.12. his goon
+              'n', r.g_n, 'c', public.rng_tl_gcol(r.g_n), 'b', public.rng_tl_gboss(r.g_n),
+              'ms', floor(extract(epoch from now() - r.g_at) * 1000), 'len', public.rng_tl_glen(r.g_z) * 1000,
+              'hp', r.g_hp, 'dmg', r.g_dmg, 'sh', r.g_sh, 'rez', r.g_rez,
+              'brk_ms', case when r.g_brk is null then null else floor(extract(epoch from now() - r.g_brk) * 1000) end) end,
+    'gc', r.gc_n,
+    'gc_by', (select display from public.rng_accounts where id = r.gc_by),
+    'gc_uid', r.gc_by,
+    'gc_ms', case when r.gc_at is null then null else floor(extract(epoch from now() - r.gc_at) * 1000) end,
+    'gc_dmg', r.gc_dmg,
+    'starter', (select display from public.rng_accounts where id = r.starter),
+    'beaten', (select count(*) from public.rng_raids x where x.wk = w and x.won_at is not null and x.boss <> 'timelord'),
+    'beaten_b', (select count(*) from public.rng_raids x where x.wk = w and x.won_at is not null and x.boss = 'bosco'),
+    'beaten_s', (select count(*) from public.rng_raids x where x.wk = w and x.won_at is not null and x.boss = 'spider'),
+    'beaten_l', (select count(*) from public.rng_raids x where x.wk = w and x.won_at is not null and x.boss = 'bling'),
+    'tlw', (select count(*) from public.rng_raids x where x.boss = 'timelord' and x.won_at is not null),
+    'board', (select x.id from public.rng_raids x where (x.spawned_at is not null or x.fled_at is not null)
+                and (x.wk = w or (x.boss = 'timelord' and coalesce(x.won_at, x.ends_at) >= (w::timestamp at time zone 'Europe/Berlin')))
+              order by coalesce(x.spawned_at, x.fled_at) desc limit 1),
+    'next', public.rng_raid_next(w),
+    'mine', (select json_build_object('rolls', f.rolls, 'dmg', f.dmg) from public.rng_raid_fighters f where f.raid_id = r.id and f.account_id = a),
+    'prm', public.rng_prism_mine(a))                                                               -- 09.12.: my parts to show
+    from public.rng_raids r where r.id = rid);
+end $$;
+revoke all on function public.rng_raid_info(uuid) from public, anon, authenticated;
+
+-- 08.12. evening: no offering any more (the Time Lord comes by himself, rng_tl_check).
+drop function if exists public.rng_prism_offer(text);
+
+-- A part (Gibbler), treasure (Bosco), robot part (spider) or piece of bling (Bling Brothers) dropped on this phone. Nothing while
+-- the Time Lord is here. The server starts the next weekly raid when the last one is beaten (1.8: a variant with 50 %, always
+-- when the weekly boss before wasn't one; any of the 8 colours), picks one of the missing pieces (no duplicates) and summons
+-- the boss with the last one (6 / 7 / 8 / 9 pieces). A COWARDLY boss that fled is hunted again the same way.
+create or replace function public.rng_raid_part(p_token text, p_req text) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  w date := public.rng_wk();
+  rid bigint;
+  bs text;
+  vr text;
+  vp text[];
+  pool text[];
+  pt text;
+  cnt int;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform pg_advisory_xact_lock(6661);
+  pt := (select part from public.rng_raid_parts where req = p_req and account_id = a limit 1);
+  if pt is not null then
+    return json_build_object('ok', true, 'part', pt, 'again', true, 'raid', public.rng_raid_info(a));
+  end if;
+  if exists (select 1 from public.rng_raids where boss = 'timelord' and spawned_at is not null and won_at is null and now() < ends_at) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));      -- the Time Lord is here
+  end if;
+  rid := (select id from public.rng_raids where wk = w and boss <> 'timelord' order by id desc limit 1);
+  if rid is null or (select won_at is not null from public.rng_raids where id = rid) then
+    bs := public.rng_raid_next(w);
+    vr := null;
+    vp := array['red', 'orange', 'yellow', 'green', 'blue', 'violet', 'light', 'dark'];
+    if exists (select 1 from public.rng_raids where boss = bs and wk = w and won_at is not null)      -- Nico 09.12.: only on a rebeat
+       and ((select variant is null from public.rng_raids where boss <> 'timelord' order by id desc limit 1) is not false or random() < 0.5) then
+      vr := vp[1 + floor(random() * 8)::int];                                  -- the boss before wasn't a variant = always
+    end if;
+    insert into public.rng_raids (wk, boss, hp, variant) values (w, bs, public.rng_boss_hp(bs, w), vr);   -- trigger sets the same hp (+ bro for the brothers)
+    rid := (select id from public.rng_raids where wk = w and boss <> 'timelord' order by id desc limit 1);
+  end if;
+  if (select spawned_at is not null from public.rng_raids where id = rid) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));      -- the boss is already here
+  end if;
+  bs := (select boss from public.rng_raids where id = rid);
+  pool := case bs when 'bosco' then array['coin', 'dice', 'ring', 'bag', 'keys', 'joker', 'ticket']
+                  when 'spider' then array['leg', 'bolt', 'gear', 'battery', 'disk', 'cord', 'eye', 'tape']
+                  when 'bling' then array['chain', 'grill', 'shades', 'kicks', 'mic', 'boombox', 'diamond', 'watch', 'sign']
+                  else array['fart', 'brain', 'beans', 'poop', 'tail', 'head'] end;
+  pt := (select x from unnest(pool) x where x not in (select part from public.rng_raid_parts where raid_id = rid) order by random() limit 1);
+  if pt is null then return json_build_object('ok', false, 'raid', public.rng_raid_info(a)); end if;
+  insert into public.rng_raid_parts (raid_id, part, account_id, req) values (rid, pt, a, p_req);
+  cnt := (select count(*) from public.rng_raid_parts where raid_id = rid);
+  if cnt >= array_length(pool, 1) then
+    update public.rng_raids set spawned_at = now(), starter = a,
+      ends_at = ((w + 7)::timestamp at time zone 'Europe/Berlin') where id = rid;
+  end if;
+  return json_build_object('ok', true, 'part', pt, 'boss', bs, 'summoned', cnt >= array_length(pool, 1), 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_part(text, text) from public;
+grant execute on function public.rng_raid_part(text, text) to anon, authenticated;
+
+-- Raid attack (04.12. prestige speed; 1.8: the Time Lord counts as the raid that is on, whatever the week).
+create or replace function public.rng_raid_roll(p_token text, p_ver int default null, p_rev int default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  sv jsonb;
+  fr int; mr int; xp numeric; pr int; lv int;
+  cd numeric;
+  nxt timestamptz;
+  k int;
+  u numeric;
+  e numeric;
+  pi json;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if p_ver < (select min_ver from public.rng_meta) then raise exception 'update_required'; end if;
+  sv := (select data from public.rng_saves where account_id = a);
+  if p_rev < coalesce((sv ->> 'rev')::int, 0) then return json_build_object('ok', false, 'stale', true); end if;
+  if not coalesce((select r.spawned_at is not null and r.won_at is null and now() < r.ends_at
+                   from public.rng_raids r where r.id = public.rng_raid_cur()), false) then
+    return json_build_object('ok', false, 'over', true, 'raid', public.rng_raid_info(a));
+  end if;
+  pi := public.rng_party_info(a);
+  nxt := (select next_raid_at from public.rng_accounts where id = a);
+  if nxt > now() then
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  fr := least(10, greatest(0, coalesce((sv -> 'up' ->> 'fr')::int, 0)));
+  mr := least(15, greatest(0, coalesce((sv -> 'up' ->> 'mr')::int, 0)));
+  cd := 10 - (array[0, 1, 1.5, 2, 2.5, 3.5, 4, 4.5, 5, 6, 7.5])[fr + 1];           -- Faster Rolls I–X
+  xp := case when jsonb_typeof(sv -> 'xp') = 'number' then (sv ->> 'xp')::numeric else 0 end;
+  pr := case when jsonb_typeof(sv -> 'pres') = 'number' then least(10, greatest(0, floor((sv ->> 'pres')::numeric)::int)) else 0 end;
+  lv := (select count(*) from unnest(array[22100000, 118000000, 312000000, 333000000, 356000000, 380000000, 406000000, 433000000,
+                                           463000000, 495000000, 529000000, 565000000, 604000000]) t where xp >= t);
+  lv := (array[1, 50, 75, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100])[lv + 1];
+  lv := least(lv, 90 + pr);
+  if pr > 0 then lv := greatest(lv, 89 + pr); end if;
+  cd := cd - 0.1 * least(10, greatest(0, lv - 89));
+  if coalesce((select party_until > now() from public.rng_meta), false) then cd := cd / 2; end if;   -- Party Potion
+  update public.rng_accounts set next_raid_at = now() + make_interval(secs => cd) where id = a and next_raid_at <= now();
+  if not found then
+    nxt := (select next_raid_at from public.rng_accounts where id = a);
+    return json_build_object('ok', false, 'wait_ms', greatest(0, ceil(extract(epoch from nxt - now()) * 1000)), 'party', pi -> 'party', 'joined', pi -> 'joined');
+  end if;
+  u := random();
+  e := (array[1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.65, 1.8, 2, 2.25, 2.5, 2.75, 3, 3.33, 3.67, 4])[mr + 1];
+  k := floor(e)::int + (u < e - floor(e))::int;
+  return json_build_object('ok', true,
+    'numbers', (select json_agg(floor(random() * 1000001)::int) from generate_series(1, k)),
+    'wait_ms', ceil(cd * 1000), 'party', pi -> 'party', 'joined', pi -> 'joined');
+end $$;
+revoke all on function public.rng_raid_roll(text, int, int) from public;
+grant execute on function public.rng_raid_roll(text, int, int) to anon, authenticated;
+
+-- The phone scored a raid hit: damage (negative = heal) on the boss, the roll on the boss board. Clamp per boss
+-- (05.12. crits: Gibbler ±2,000, Bosco ±12,000, spider / Bling Brothers / Time Lord ±4,000; 1.8: variants × 2, BERSERK × 3).
+-- 1.8 The Time Lord: never below the age he is on, never past the last HP; a hit on the last HP only charges the Paradox (+1).
+--   'zb' = this hit ended an age, 'shot' = the Paradox fired with it (its damage). 09.12. his goon: FROSTY's ice first ('ice'),
+--   then its bar counts the hit too (heals fill it back); 'gbrk' = you broke it (EXPOSED), 'grez' = UNDYING rose, 'gfled' =
+--   COWARDLY ran (the next goon comes now). Clamp × 2 while a goon stands or he is EXPOSED, × 3 for BERSERK.
+-- 1.8 variants (08.12. evening): FROSTY's shield takes the damage first ('ice' = how much); COWARDLY stops at 50 % HP and flees
+--   once (its parts are gone, the hunt starts again; 'fled'); UNDYING doesn't die the first time: UNDED with 25 % HP ('rez').
+create or replace function public.rng_raid_hit(p_token text, p_raid bigint, p_n int, p_ep numeric, p_dmg int, p_bro int default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  bs text;
+  vr text;
+  lim int;
+  d int;
+  fin boolean := false;
+  ko boolean := false;
+  zb boolean := false;
+  fl boolean := false;
+  rz boolean := false;
+  ice int := 0;
+  shot int := 0;
+  h int;
+  b int[];
+  k int;
+  old int;
+  cap int;
+  nd int;
+  ex int;
+  gx int := 1;
+  gcl text;
+  gh int;
+  gd int;
+  gbk boolean := false;
+  grz boolean := false;
+  gfl boolean := false;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform 1 from public.rng_raids where id = p_raid for update;
+  if not coalesce((select spawned_at is not null and won_at is null and now() < ends_at from public.rng_raids where id = p_raid), false) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));
+  end if;
+  perform public.rng_var_tick(p_raid);                                       -- HEALTHY heals, FROSTY's shield refreezes
+  bs := (select boss from public.rng_raids where id = p_raid);
+  vr := (select variant from public.rng_raids where id = p_raid and boss <> 'timelord');
+  h := (select hp from public.rng_raids where id = p_raid);
+  if bs = 'timelord' then                                                    -- 09.12. his goon: BERSERK × 3, any goon or EXPOSED × 2
+    gx := (select case when g_at is null then 1 when g_brk is not null then 2 when public.rng_tl_gcol(g_n) = 'red' then 3 else 2 end
+           from public.rng_raids where id = p_raid);
+  end if;
+  lim := case bs when 'bosco' then 12000 when 'spider' then 4000 when 'bling' then 4000 when 'timelord' then 4000 else 2000 end
+         * case when bs = 'timelord' then gx when vr = 'red' then 3 when vr is not null then 2 else 1 end;
+  d := least(lim, greatest(-lim, coalesce(p_dmg, 0)));
+  if vr = 'blue' and d > 0 then                                               -- FROSTY: the ice shield first
+    ice := least(d, greatest(0, greatest(1, round(h * 0.01)::int) - (select v_sh from public.rng_raids where id = p_raid)));
+    if ice > 0 then update public.rng_raids set v_sh = v_sh + ice where id = p_raid; d := d - ice; end if;
+  end if;
+  if bs = 'bling' then
+    b := coalesce((select bro from public.rng_raids where id = p_raid), array[0, 0, 0]);
+    k := p_bro;
+    if k is null or k < 0 or k > 2 or b[k + 1] >= public.rng_bl_cap(h, k) then
+      k := coalesce((select i from generate_series(0, 2) i where b[i + 1] < public.rng_bl_cap(h, i) order by i limit 1), 0);
+    end if;
+    cap := public.rng_bl_cap(h, k);
+    old := b[k + 1];
+    b[k + 1] := greatest(0, least(cap, old + d));
+    nd := least(h, b[1] + b[2] + b[3]);
+    if vr = 'violet' and (select fled_at is null from public.rng_raids where id = p_raid) and nd * 2 >= h then   -- COWARDLY: stops at 50 %
+      ex := nd - h / 2; b[k + 1] := b[k + 1] - ex; d := d - ex; fl := true; nd := h / 2;
+    end if;
+    if vr = 'dark' and (select rez_at is null from public.rng_raids where id = p_raid) and nd >= h then          -- UNDYING: UNDED, 25 % HP
+      b := array(select public.rng_bl_cap(h, i) - greatest(1, round(public.rng_bl_cap(h, i) * 0.25)::int) from generate_series(0, 2) i order by i);
+      rz := true;
+    end if;
+    ko := not rz and old < cap and b[k + 1] >= cap;
+    update public.rng_raids set bro = b, dmg = least(hp, b[1] + b[2] + b[3]) where id = p_raid;
+  elsif bs = 'timelord' then
+    old := (select dmg from public.rng_raids where id = p_raid);
+    if old >= h - 1 then                                                    -- the last HP: immune, the attack charges the Paradox
+      d := 0;
+      update public.rng_raids set chg = least(100, chg + 1) where id = p_raid;
+    else
+      if (select g_at is not null and g_brk is null from public.rng_raids where id = p_raid) then   -- 09.12. a goon stands guard
+        gcl := public.rng_tl_gcol((select g_n from public.rng_raids where id = p_raid));
+        if d > 0 and (select g_sh from public.rng_raids where id = p_raid) > 0 then                -- FROSTY: the ice first
+          ice := least(d, (select g_sh from public.rng_raids where id = p_raid));
+          update public.rng_raids set g_sh = g_sh - ice where id = p_raid;
+          d := d - ice;
+        end if;
+        gh := (select g_hp from public.rng_raids where id = p_raid);
+        gd := greatest(0, least(gh, (select g_dmg from public.rng_raids where id = p_raid) + d));
+        if gcl = 'violet' and gd * 2 >= gh then                                                   -- COWARDLY runs: the next goon now
+          gfl := true;
+          perform public.rng_tl_gnew(p_raid, (select g_n from public.rng_raids where id = p_raid) + 1, now(), public.rng_tl_seg(h, old));
+        elsif gd >= gh and gcl = 'dark' and not (select g_rez from public.rng_raids where id = p_raid) then   -- UNDYING: once more, 25 %
+          grz := true;
+          update public.rng_raids set g_dmg = gh - greatest(1, round(gh * 0.25)::int), g_rez = true where id = p_raid;
+        elsif gd >= gh then                                                                       -- broken: he is EXPOSED
+          gbk := true;
+          update public.rng_raids set g_dmg = gh, g_brk = now() where id = p_raid;
+        else
+          update public.rng_raids set g_dmg = gd where id = p_raid;
+        end if;
+        if d > 0 then d := round(d * 0.75)::int; end if;                                          -- Nico 09.12.: he takes 75 % while a goon stands
+      end if;
+      nd := greatest(public.rng_tl_floor(h, old), least(h - 1, old + d));
+      d := nd - old;
+      zb := public.rng_tl_seg(h, nd) > public.rng_tl_seg(h, old);
+      update public.rng_raids set dmg = nd where id = p_raid;
+    end if;
+  else
+    old := (select dmg from public.rng_raids where id = p_raid);
+    nd := greatest(0, least(h, old + d));
+    if vr = 'violet' and (select fled_at is null from public.rng_raids where id = p_raid) and nd * 2 >= h then
+      nd := h / 2; d := nd - old; fl := true;
+    end if;
+    if vr = 'dark' and (select rez_at is null from public.rng_raids where id = p_raid) and nd >= h then
+      nd := h - greatest(1, round(h * 0.25)::int); rz := true;
+    end if;
+    update public.rng_raids set dmg = nd where id = p_raid;
+  end if;
+  if rz then update public.rng_raids set rez_at = now() where id = p_raid; end if;
+  if fl then                                                                  -- COWARDLY flees: find its parts again
+    update public.rng_raids set fled_at = now(), spawned_at = null where id = p_raid;
+    delete from public.rng_raid_parts where raid_id = p_raid;
+  end if;
+  if bs = 'spider' then
+    update public.rng_raids set giant_at = now() where id = p_raid and giant_at is null and dmg * 5 >= hp * 4;   -- ≤ 20 % HP left
+  end if;
+  insert into public.rng_raid_fighters (raid_id, account_id, rolls, dmg, best_ep, best_n, best_at)
+    values (p_raid, a, 1, d, p_ep, p_n, now())
+    on conflict (raid_id, account_id) do update set rolls = rng_raid_fighters.rolls + 1, dmg = rng_raid_fighters.dmg + d,
+      best_ep = greatest(rng_raid_fighters.best_ep, excluded.best_ep),
+      best_n = case when excluded.best_ep > rng_raid_fighters.best_ep then excluded.best_n else rng_raid_fighters.best_n end,
+      best_at = case when excluded.best_ep > rng_raid_fighters.best_ep then excluded.best_at else rng_raid_fighters.best_at end;
+  if bs = 'timelord' then shot := public.rng_tl_fire(p_raid, a); end if;
+  if (select dmg >= hp and won_at is null from public.rng_raids where id = p_raid) then
+    update public.rng_raids set won_at = now(), final_by = a where id = p_raid;
+  end if;
+  fin := coalesce((select won_at is not null and final_by = a from public.rng_raids where id = p_raid), false);
+  if (select count(*) < 25 or min(ep) < p_ep from (select ep from public.rng_raid_top where raid_id = p_raid order by ep desc limit 25) t) then
+    insert into public.rng_raid_top (raid_id, account_id, n, ep) values (p_raid, a, p_n, p_ep);
+    delete from public.rng_raid_top where raid_id = p_raid and id not in
+      (select id from public.rng_raid_top where raid_id = p_raid order by ep desc, id limit 25);
+  end if;
+  return json_build_object('ok', true, 'final', fin, 'ko', ko, 'zb', zb, 'shot', shot, 'ice', ice, 'fled', fl, 'rez', rz,
+                           'gbrk', gbk, 'grez', grz, 'gfled', gfl, 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_hit(text, bigint, int, numeric, int, int) from public;
+grant execute on function public.rng_raid_hit(text, bigint, int, numeric, int, int) to anon, authenticated;
+
+-- Raid loot (04.12. loot chance; 1.8: + 'variant' = it was a boss variant, for the achievement).
+create or replace function public.rng_raid_loot(p_token text) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare a uuid := public.rng_session(p_token);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  return coalesce((select json_agg(json_build_object('id', y.id, 'boss', y.boss, 'part', y.part, 'starter', y.starter,
+                                                     'most', y.most, 'best', y.best, 'final', y.final, 'variant', y.variant) order by y.id) from (
+    select x.id, x.boss, x.variant, x.starter, x.most, x.best, x.final,
+      case when not x.lc then x.fought or x.starter
+           else x.fought and (('x' || substr(md5(x.id::text || ':' || a::text || ':' || x.won_at::text), 1, 8))::bit(32)::bigint / 4294967296.0)
+                < least(1.0, greatest(x.rolls / 50.0, x.dmg / greatest(1.0, 0.01 * x.hp))) end as part
+    from (
+      select r.id, r.boss, r.variant, r.hp, r.won_at, r.loot_chance as lc,
+        f.account_id is not null as fought, coalesce(f.rolls, 0) as rolls, greatest(0, coalesce(f.dmg, 0)) as dmg,
+        coalesce(r.starter = a, false) as starter,
+        coalesce(a = (select g.account_id from public.rng_raid_fighters g where g.raid_id = r.id
+                      order by case when r.loot_chance then g.dmg else g.rolls end desc,
+                               case when r.loot_chance then g.rolls else g.dmg end desc limit 1), false) as most,
+        coalesce(a = (select g.account_id from public.rng_raid_fighters g where g.raid_id = r.id order by g.best_ep desc, g.best_at limit 1), false) as best,
+        coalesce(r.final_by = a, false) as final
+      from public.rng_raids r
+      left join public.rng_raid_fighters f on f.raid_id = r.id and f.account_id = a
+      where r.won_at > now() - interval '14 days' and (r.starter = a or f.account_id is not null)) x) y
+    where y.part or y.starter or y.most or y.best or y.final), '[]'::json);
+end $$;
+revoke all on function public.rng_raid_loot(text) from public;
+grant execute on function public.rng_raid_loot(text) to anon, authenticated;
+
+-- 1.8 The Time Lord's attacks: the phone's parry result. p_dmg = counter damage up to 400 (negative = a miss that rewound him,
+-- 09.12. up to 1,000); p_chg = Paradox charge (0–3; 09.12.: −5 = a miss steals it from everyone, and his goon's bar is full again).
+-- Not more often than every 0.7 s per player. Same age rules as rng_raid_hit.
+create or replace function public.rng_raid_parry(p_token text, p_raid bigint, p_dmg int, p_chg int) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  h int;
+  old int;
+  nd int;
+  d int := least(400, greatest(-1000, coalesce(p_dmg, 0)));
+  c int := least(3, greatest(-5, coalesce(p_chg, 0)));
+  zb boolean := false;
+  shot int := 0;
+  fin boolean := false;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  perform 1 from public.rng_raids where id = p_raid for update;
+  if not coalesce((select boss = 'timelord' and spawned_at is not null and won_at is null and now() < ends_at from public.rng_raids where id = p_raid), false) then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));
+  end if;
+  if exists (select 1 from public.rng_raid_fighters where raid_id = p_raid and account_id = a and parry_at > now() - interval '700 milliseconds') then
+    return json_build_object('ok', false, 'raid', public.rng_raid_info(a));
+  end if;
+  perform public.rng_var_tick(p_raid);                                       -- 09.12. his goons' clock
+  h := (select hp from public.rng_raids where id = p_raid);
+  old := (select dmg from public.rng_raids where id = p_raid);
+  if old >= h - 1 then d := 0; end if;                                      -- the last HP: immune (and no rewinding)
+  nd := greatest(public.rng_tl_floor(h, old), least(h - 1, old + d));
+  d := nd - old;
+  zb := public.rng_tl_seg(h, nd) > public.rng_tl_seg(h, old);
+  update public.rng_raids set dmg = nd, chg = greatest(0, least(100, chg + c)) where id = p_raid;
+  if c < 0 then update public.rng_raids set g_dmg = 0, g_sh = case when public.rng_tl_gcol(g_n) = 'blue' then greatest(1, g_hp / 4) else 0 end
+    where id = p_raid and g_at is not null and g_brk is null; end if;   -- 09.12. a miss heals his goon (Frosty: its ice too)
+  insert into public.rng_raid_fighters (raid_id, account_id, rolls, dmg, parry_at, parries)
+    values (p_raid, a, 0, d, now(), case when c > 0 then 1 else 0 end)
+    on conflict (raid_id, account_id) do update set dmg = rng_raid_fighters.dmg + excluded.dmg, parry_at = now(),
+      parries = rng_raid_fighters.parries + excluded.parries;
+  shot := public.rng_tl_fire(p_raid, a);
+  fin := coalesce((select won_at is not null and final_by = a from public.rng_raids where id = p_raid), false);
+  return json_build_object('ok', true, 'zb', zb, 'shot', shot, 'final', fin, 'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_raid_parry(text, bigint, int, int) from public;
+grant execute on function public.rng_raid_parry(text, bigint, int, int) to anon, authenticated;
+
+-- Check-in: + 'prisms' (the altar).
+create or replace function public.rng_pulse(p_token text, p_here boolean default true, p_ev bigint default null, p_rx bigint default null) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare a uuid := public.rng_session(p_token); pi json;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  update public.rng_accounts set last_seen = case when p_here then now() else null end where id = a;
+  if not p_here then return '{}'::json; end if;
+  pi := public.rng_party_info(a);
+  return json_build_object(
+    'rev', (select coalesce((data ->> 'rev')::int, 0) from public.rng_saves where account_id = a),
+    'min_ver', (select min_ver from public.rng_meta where id),
+    'online', coalesce((select json_agg(id) from public.rng_accounts where last_seen > now() - interval '100 seconds'), '[]'::json),
+    'joined', (pi ->> 'joined')::boolean,
+    'party', pi -> 'party',
+    'preq', (select party_req from public.rng_meta where id and party_by = a),
+    'areq', (select auto_req from public.rng_accounts where id = a),
+    'evmax', (select coalesce(max(id), 0) from public.rng_events),
+    'rxmax', (select coalesce(max(id), 0) from public.rng_reacts),
+    'raid', public.rng_raid_info(a),
+    'prisms', public.rng_prism_info(a),
+    'ev', case when p_ev is null then '[]'::json else coalesce((select json_agg(x order by x.id) from (
+        select e.id, e.account_id as uid, ac.display as by, e.n, e.ep, e.prism, e.trash
+        from public.rng_events e join public.rng_accounts ac on ac.id = e.account_id
+        where e.id > p_ev and e.account_id <> a and e.at > now() - interval '2 minutes'
+        order by e.id limit 5) x), '[]'::json) end,
+    'rx', case when p_rx is null then '[]'::json else coalesce((select json_agg(y order by y.id) from (
+        select r.id, ac.display as by, r.kind, e.n
+        from public.rng_reacts r join public.rng_events e on e.id = r.event_id join public.rng_accounts ac on ac.id = r.from_id
+        where r.id > p_rx and e.account_id = a and r.at > now() - interval '10 minutes'
+        order by r.id limit 10) y), '[]'::json) end);
+end $$;
+revoke all on function public.rng_pulse(text, boolean, bigint, bigint) from public;
+grant execute on function public.rng_pulse(text, boolean, bigint, bigint) to anon, authenticated;
+
+-- Reactions + taunts: + the Time Lord's three ("rx:tlstab", "rx:tlfridge", "rx:tldead"; Time Box loot).
+alter table public.rng_reacts drop constraint if exists rng_reacts_kind_check;
+alter table public.rng_reacts add constraint rng_reacts_kind_check check (kind in ('jerry', 'hampter', 'bobert', 'gibbler', 'bosco', 'spider', 'ded', 'shizzle', 'bling', 'booyah', 'tlstab', 'tlfridge', 'tldead'));
+create or replace function public.rng_react(p_token text, p_event bigint, p_kind text default 'jerry') returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token); owner uuid;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  owner := (select account_id from public.rng_events where id = p_event and at > now() - interval '10 minutes');
+  if owner is null then return json_build_object('ok', false, 'error', 'old'); end if;
+  if owner = a then return json_build_object('ok', false, 'error', 'own'); end if;
+  if p_kind is null or p_kind not in ('jerry', 'hampter', 'bobert', 'gibbler', 'bosco', 'spider', 'ded', 'shizzle', 'bling', 'booyah', 'tlstab', 'tlfridge', 'tldead') then return json_build_object('ok', false, 'error', 'kind'); end if;
+  if p_kind in ('gibbler', 'bosco', 'spider', 'shizzle', 'bling', 'booyah', 'tlstab', 'tlfridge', 'tldead') and not coalesce((select (data -> 'owned') ? ('rx:' || p_kind) from public.rng_saves where account_id = a), false) then
+    return json_build_object('ok', false, 'error', 'kind');
+  end if;
+  insert into public.rng_reacts (event_id, from_id, kind) values (p_event, a, p_kind) on conflict (event_id, from_id) do nothing;
+  return json_build_object('ok', true);
+end $$;
+revoke all on function public.rng_react(text, bigint, text) from public;
+grant execute on function public.rng_react(text, bigint, text) to anon, authenticated;
+
+create or replace function public.rng_taunt(p_token text, p_event bigint, p_kind text) returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  if not exists (select 1 from public.rng_events where id = p_event and account_id = a and not trash and at > now() - interval '2 minutes') then
+    return json_build_object('ok', false, 'error', 'old');
+  end if;
+  if p_kind is null or p_kind not in ('jerry', 'hampter', 'bobert', 'gibbler', 'bosco', 'spider', 'ded', 'shizzle', 'bling', 'booyah', 'tlstab', 'tlfridge', 'tldead') then return json_build_object('ok', false, 'error', 'kind'); end if;
+  if p_kind in ('gibbler', 'bosco', 'spider', 'shizzle', 'bling', 'booyah', 'tlstab', 'tlfridge', 'tldead') and not coalesce((select (data -> 'owned') ? ('rx:' || p_kind) from public.rng_saves where account_id = a), false) then
+    return json_build_object('ok', false, 'error', 'kind');
+  end if;
+  insert into public.rng_taunts (event_id, kind) values (p_event, p_kind) on conflict (event_id) do nothing;
+  return json_build_object('ok', true);
+end $$;
+revoke all on function public.rng_taunt(text, bigint, text) from public;
+grant execute on function public.rng_taunt(text, bigint, text) to anon, authenticated;
+
+-- 1.8 Faroozle's Minion (Time Box loot, Nico 09.12.): attacks the boss for you every 15 s for 30 min (120 attacks), also while the app is closed.
+-- Like the Autoroller: the server remembers when it came and hands out the attacks that are due (rng_minion_claim) with their numbers (More Rolls
+-- like rng_raid_roll) and times; the phone scores them and sends the hits (rng_raid_hit). Attacks from before the boss that fights now was summoned,
+-- or with no boss fighting, are lost ('lost'). Its own clock: it never waits for your raid cooldown and doesn't change it.
+alter table public.rng_accounts add column if not exists mn_start timestamptz;
+alter table public.rng_accounts add column if not exists mn_until timestamptz;
+alter table public.rng_accounts add column if not exists mn_done int not null default 0;
+alter table public.rng_accounts add column if not exists mn_req text;
+
+create or replace function public.rng_minion_start(p_token text, p_req text default null) returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token); r public.rng_accounts;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  r := (select x from public.rng_accounts x where x.id = a);
+  if p_req is not null and r.mn_req = p_req then                   -- asked again after a lost answer: it's already here
+    return json_build_object('left_ms', greatest(0, ceil(extract(epoch from r.mn_until - now()) * 1000)));
+  end if;
+  if r.mn_until > now() then raise exception 'minion_running'; end if;
+  if r.mn_start is not null and r.mn_done < 120 then raise exception 'minion_unclaimed'; end if;   -- collect the last one's attacks first
+  update public.rng_accounts set mn_start = now(), mn_until = now() + interval '30 minutes', mn_done = 0, mn_req = p_req
+   where id = a and (mn_until is null or mn_until <= now());          -- one step: two starts at once can't both get through
+  if not found then raise exception 'minion_running'; end if;
+  return json_build_object('left_ms', 1800000);
+end $$;
+revoke all on function public.rng_minion_start(text, text) from public;
+grant execute on function public.rng_minion_start(text, text) to anon, authenticated;
+
+create or replace function public.rng_minion_claim(p_token text) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  a uuid := public.rng_session(p_token);
+  r public.rng_accounts;
+  due int; lo int; lft bigint; rid bigint; t0 timestamptz; mr int; e numeric;
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  r := (select x from public.rng_accounts x where x.id = a);
+  if r.mn_start is null then return json_build_object('hits', '[]'::json, 'lost', 0, 'left_ms', 0); end if;
+  lft := greatest(0, ceil(extract(epoch from r.mn_until - now()) * 1000));
+  due := least(120, floor(extract(epoch from now() - r.mn_start) / 15)::int);
+  if due <= r.mn_done then return json_build_object('hits', '[]'::json, 'lost', 0, 'left_ms', lft); end if;
+  update public.rng_accounts set mn_done = due where id = a and mn_done = r.mn_done;   -- two phones claiming at once: only one gets them
+  if not found then return json_build_object('hits', '[]'::json, 'lost', 0, 'left_ms', lft); end if;
+  perform public.rng_tl_check();                                     -- the boss that fights now (as rng_raid_info sees it)
+  rid := public.rng_raid_cur();
+  t0 := (select spawned_at from public.rng_raids where id = rid and spawned_at is not null and won_at is null and now() < ends_at);
+  lo := case when t0 is null then due + 1
+             else greatest(r.mn_done + 1, ceil(extract(epoch from t0 - r.mn_start) / 15)::int) end;
+  mr := least(15, greatest(0, coalesce((select case when jsonb_typeof(data -> 'up' -> 'mr') = 'number' then (data -> 'up' ->> 'mr')::int end
+                                        from public.rng_saves where account_id = a), 0)));
+  e := (array[1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.65, 1.8, 2, 2.25, 2.5, 2.75, 3, 3.33, 3.67, 4])[mr + 1];   -- More Rolls (like rng_raid_roll)
+  return json_build_object('left_ms', lft, 'raid_id', case when t0 is null then null else rid end,
+    'lost', least(due - r.mn_done, greatest(0, lo - r.mn_done - 1)),
+    'hits', coalesce((select json_agg(json_build_object('nums', x.nums,
+                       'at', to_char((r.mn_start + k * interval '15 seconds') at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI')) order by k)
+                      from generate_series(lo, due) k
+                      cross join lateral (select json_agg(floor(random() * 1000001)::int) nums
+                                          from generate_series(1, floor(e)::int + (random() < e - floor(e) + 0 * k)::int)) x), '[]'::json),
+    'raid', public.rng_raid_info(a));
+end $$;
+revoke all on function public.rng_minion_claim(text) from public;
+grant execute on function public.rng_minion_claim(text) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+
+-- Everyone needs 1.8.0 (older pages would show the Time Lord as a Gibbler and know nothing of prisms or variants).
+update public.rng_meta set min_ver = greatest(min_ver, 10800) where id;
