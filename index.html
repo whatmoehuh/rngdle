@@ -550,6 +550,7 @@ body.pcin > :not(#pblack):not(#fx) { visibility: hidden; }
 .qcard.fresh { animation: qin .45s ease-out; }
 @keyframes qin { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 .qr { font-weight: 700; font-size: 14px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.qclaimall { width: 100%; display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
 .qbar { height: 7px; border-radius: 4px; background: var(--card); overflow: hidden; }
 .qbar i { display: block; height: 100%; background: var(--qc); border-radius: 4px; transition: width .4s; }
 /* v1.4.2 weekly server quest */
@@ -5450,7 +5451,15 @@ $("cards").addEventListener("click", (e) => {
   checkAch();
 });
 document.addEventListener("keydown", (e) => {
-  if ((e.key === " " || e.key === "Enter") && view === "roll" && !/TEXTAREA|BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); onRoll(); }
+  if ((e.key === " " || e.key === "Enter") && view === "roll" && !/TEXTAREA|BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); onRoll(); return; }
+  // 09.12. (Nico) desktop keys: Space rolls (also with a tab button focused), R = normal ↔ raid, Q = Quests, S = Shop
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || /TEXTAREA|INPUT|SELECT/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (!$("settings").hidden || !$("patch").hidden || (typeof tlBusy !== "undefined" && tlBusy)) return;
+  const k = e.key.toLowerCase();
+  if (k === " " && view === "roll") { e.preventDefault(); onRoll(); }
+  else if (k === "r") { if (raidMode) { leaveRaid(); setView("roll"); } else enterRaid(); }
+  else if (k === "q") { questTab = "q"; setView("quests"); renderQuests(); window.scrollTo({ top: 0 }); }
+  else if (k === "s") { setView("shop"); window.scrollTo({ top: 0 }); }
 });
 document.querySelector(".seg").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) { setView(b.dataset.view); window.scrollTo({ top: 0 }); } });
 window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
@@ -7109,13 +7118,19 @@ function renderQuests() {
     `<div class="sechead"><h2>Quests</h2><div class="sechead-r"><span class="prismbal" id="prismbal">${prismIco()}<b>${fmt(state.prisms)}</b></span></div></div>` +
     `<div class="chips shoptabs qtabs">${QUEST_TABS.map(([id, n]) => `<button class="chip" data-qtab="${id}" aria-pressed="${questTab === id}">${n}${qTabDot(id) ? `<i class="newdot"></i>` : ""}</button>`).join("")}</div>` +
     (isCollTab() ? "" : !ready ? `<div class="quests"><div class="empty">Loading your save…</div></div>`
-      : questTab === "wk" ? wkHTML() : questTab === "raid" ? raidArea() : `<div class="quests">${cards}</div>`);
+      : questTab === "wk" ? wkHTML() : questTab === "raid" ? raidArea() : `<div class="quests">${claimAllBtn()}${cards}</div>`);
   $("q-coll").hidden = !isCollTab(); $("q-ach").hidden = questTab !== "ach"; $("q-bdg").hidden = questTab !== "bdg";
   if (dirtyViews.has("collection")) collRefresh();
   $("shop-box").innerHTML =
     `<div class="sechead"><h2>Shop</h2><div class="sechead-r"><span class="prismbal" id="prismbal2">${prismIco()}<b>${fmt(state.prisms)}</b></span></div></div>` +
     shop + (shopTab === "cus" ? `<div class="shopcat"><b class="pn ns-prism">✨ PRISMATIC</b></div><div class="rows shop">${prismShop}</div>` + what : "");
   markQuestDot();
+}
+/* 09.12. (Nico): Claim all, above the quests (only while one is done) */
+const claimable = () => state.quest.list.map((q, i) => (q && q.done && !q.claimed && QUEST_BY[q.id] ? i : -1)).filter((i) => i >= 0);
+function claimAllBtn() {
+  const L = claimable(); if (!L.length) return "";
+  return `<button class="btn2 qclaimall" data-claimall>Claim all +${fmt(L.reduce((a, i) => a + questReward(state.quest.list[i]), 0))} ${prismIco()}</button>`;
 }
 function prismBurst(el, n) {                      // "+25 ◆" floats up from the button
   const r = el.getBoundingClientRect(), f = document.createElement("div");
@@ -7128,6 +7143,20 @@ async function questClick(e) {
   const c = e.target.closest("[data-claim]"), sw = e.target.closest("[data-swap]"), b = e.target.closest("[data-buy]");
   const wc = e.target.closest("[data-wclaim]");
   if (wc) { wkClaim(wc.dataset.wclaim, wc); return; }
+  const ca = e.target.closest("[data-claimall]");
+  if (ca) {
+    if (state.quest.day !== periodKey("day")) { renderQuests(); return; }
+    let sum = 0;
+    for (const i of claimable()) {
+      const q = state.quest.list[i], def = QUEST_BY[q.id], pr = questReward(q);
+      q.claimed = 1; state.prisms += pr; state.prisms_total += pr; state.feats.qc += 1; sum += pr;
+      state.quest.list[i] = normalQuest(i, state.quest.list.filter((_, j) => j !== i).map((o) => QUEST_BY[o.id]).filter(Boolean).concat(def));
+    }
+    if (sum) prismBurst(ca, sum);
+    scheduleSave(); renderQuests(); checkAch();
+    const bal = $("prismbal"); if (bal) { bal.classList.remove("pop"); void bal.offsetWidth; bal.classList.add("pop"); }
+    return;
+  }
   if (c) {
     const q = state.quest.list[+c.dataset.claim], def = q && QUEST_BY[q.id];
     if (!def || !q.done || q.claimed || state.quest.day !== periodKey("day")) { renderQuests(); return; }
