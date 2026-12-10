@@ -3299,6 +3299,7 @@ body.rolling .bg-timelord .str i { animation-duration: .3s; }
         </div>
         <div class="panel sndp"><h3>DISPLAY</h3>
           <div class="sndrow"><span id="potato-l" style="font-weight:600">Potato Mode</span><button class="tsw" id="b-potato" role="switch" aria-checked="false" aria-labelledby="potato-l"></button></div>
+          <div class="sndrow" id="seehid-row" hidden><span id="seehid-l" style="font-weight:600">Show hidden players</span><button class="tsw" id="b-seehid" role="switch" aria-checked="false" aria-labelledby="seehid-l"></button></div>
         </div>
     </div>
     <div class="pfpane" id="pf-stats">
@@ -4198,6 +4199,16 @@ function applyPotato() {
   const b = document.getElementById("b-potato"); if (b) b.setAttribute("aria-checked", String(potato));
 }
 applyPotato();
+/* 10.12. (Nico): owner only. Hidden players (server rng_hide) come only to the owner, marked hidn; shown only with this switch on. */
+const SEEHID_K = "rngdle-seehid";
+let seeHid = (() => { try { return localStorage.getItem(SEEHID_K) === "1"; } catch { return false; } })();
+const isOwner = () => String(username || "").toLowerCase() === "whatmoe";
+const showHidden = () => seeHid && isOwner();
+const hidOk = (r) => !r || !r.hidn || showHidden();
+function applySeeHid() {
+  const r = document.getElementById("seehid-row"); if (r) r.hidden = !isOwner();
+  const b = document.getElementById("b-seehid"); if (b) b.setAttribute("aria-checked", String(seeHid));
+}
 let lsKey = null;
 function lsSave() { if (lsKey) lsSet(lsKey, state); }
 /* v1.4.1: save versions. Every upload carries rev + 1 and the server only takes it if it still holds rev, so a copy of the
@@ -4287,7 +4298,7 @@ async function connect() {
   afterLogin(data);
 }
 function afterLogin(data) {
-  uid = data.id; username = data.username || "";
+  uid = data.id; username = data.username || ""; applySeeHid();
   season = Number(data.season) || 1;
   lsKey = `${LS_KEY}:${uid}:s${season}`;                  // a new season ignores this phone's older saves
   state = normalize(lsGet(lsKey));
@@ -4414,7 +4425,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "4733ea77b930";                                  // filled in by build_site.py
+const BUILD = "d12c16422b19";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -4486,7 +4497,7 @@ async function fetchBoard() {
   boardBusy = false;
   if (error) { if (!players.length) playersState = "error"; }
   else {
-    players = (data || []).map((r) => Object.assign({}, r.data, { id: r.id, name: r.username, crown: Math.max(0, Number(r.crowns ?? (r.crown ? 1 : 0)) || 0), online: !!r.online })); playersState = "ok";
+    players = (data || []).filter(hidOk).map((r) => Object.assign({}, r.data, { id: r.id, name: r.username, crown: Math.max(0, Number(r.crowns ?? (r.crown ? 1 : 0)) || 0), online: !!r.online })); playersState = "ok";
     if (ready && !state.feats.worst && worstRolls().some((r) => r.id === uid)) markWorst();       // already on the list from earlier rolls
   }
   dirtyViews.add("ranking"); if (view === "ranking") renderRanking();
@@ -6873,6 +6884,7 @@ $("b-mute").addEventListener("click", () => {
 renderMute();
 renderSound();
 $("b-potato").addEventListener("click", () => { potato = !potato; try { localStorage.setItem(POTATO_K, potato ? "1" : "0"); } catch (e) {} applyPotato(); });
+$("b-seehid").addEventListener("click", () => { seeHid = !seeHid; try { localStorage.setItem(SEEHID_K, seeHid ? "1" : "0"); } catch (e) {} applySeeHid(); fetchBoard(); if (raidBoard) raidBoard.at = 0; if (view === "ranking") renderRanking(); });
 
 /* ---------- v1.5 Mythic message + reactions ----------
    A Mythic roll (not prank / reroll / autoroller) is announced with rng_shout once its reveal is done. Everyone else online gets it at their
@@ -6946,9 +6958,9 @@ async function news() {
   if (data.bloff && data.bloff.id != null) { const o = data.bloff, at = Date.now() - Math.max(0, Number(o.age) || 0);   // 1.7.1: Bling trick off (shared)
     if (!blOff || blOff.id !== Number(o.id) || blOff.k !== Number(o.k) || Math.abs(blOff.at - at) > 5000) blOff = { id: Number(o.id), k: Number(o.k), at }; }
   if (first) { evLast = Math.max(evLast || 0, Number(data.evmax) || 0); rxLast = Math.max(rxLast || 0, Number(data.rxmax) || 0); ttLast = Number(data.ttmax) || 0; return; }
-  for (const e of data.ev || []) { evLast = Math.max(evLast, Number(e.id) || 0); if (e.uid !== uid) { if (e.tt) ttDone.add(Number(e.id)); mmQueue.push(e); } }
+  for (const e of data.ev || []) { evLast = Math.max(evLast, Number(e.id) || 0); if (e.uid !== uid && hidOk(e)) { if (e.tt) ttDone.add(Number(e.id)); mmQueue.push(e); } }
   for (const x of data.rx || []) { rxLast = Math.max(rxLast, Number(x.id) || 0); jerryQueue.push(x); }
-  for (const t of data.tt || []) { ttLast = Math.max(ttLast, Number(t.id) || 0); tauntIn(t); }
+  for (const t of data.tt || []) { ttLast = Math.max(ttLast, Number(t.id) || 0); if (hidOk(t)) tauntIn(t); }
   nextMythMsg(); nextJerry();
 }
 /** Someone's taunt: onto their message (waiting, on screen, or shown again). */
@@ -9306,7 +9318,7 @@ async function loadRaidBoard() {
 }
 async function loadRaidBoard2() {
   const id = raidBoardId(), { data, error } = await rpc("rng_raid_board", { p_token: token, p_raid: id });
-  if (!error && data) raidBoard = { id, at: Date.now(), top: data.top || [], fighters: data.fighters || [] };
+  if (!error && data) raidBoard = { id, at: Date.now(), top: (data.top || []).filter(hidOk), fighters: (data.fighters || []).filter(hidOk) };
   else if (raidBoard && raidBoard.id === id) raidBoard.at = Date.now();             // keep the old one, don't ask again right away
   else raidBoard = { id, at: Date.now(), top: [], fighters: [], err: 1 };
   if (view === "ranking" && rankPeriod === "raid") renderRanking();

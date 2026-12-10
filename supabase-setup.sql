@@ -3838,3 +3838,215 @@ begin
 end $$;
 revoke all on function public.rng_raid_roll(text, int, int) from public;
 grant execute on function public.rng_raid_roll(text, int, int) to anon, authenticated;
+
+-- RNGdle Pocket 10.12.2026 (owner SQL, run live 10.12.): hidden players (rng_hide) — 0 raid damage, off every board / roll message / taunt;
+-- the owner (whatmoe) still gets them, marked hidn (Settings > Show hidden players). Hide: insert into public.rng_hide (account_id) …; unhide: delete the row.
+-- 2. The list
+create table if not exists public.rng_hide (account_id uuid primary key references public.rng_accounts(id) on delete cascade, at timestamptz not null default now());
+alter table public.rng_hide enable row level security;
+revoke all on public.rng_hide from anon, authenticated;
+
+create or replace function public.rng_hidden(p uuid) returns boolean
+  language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.rng_hide h where h.account_id = p) $$;
+revoke all on function public.rng_hidden(uuid) from public, anon, authenticated;
+
+-- 3. Raids: every hit of a hidden player fails on the server (0 damage, no raid board, no loot)
+create or replace function public.rng_hide_chk() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  if public.rng_hidden(new.account_id) then raise exception 'hidden'; end if;
+  return new;
+end $$;
+drop trigger if exists rng_hide_fi on public.rng_raid_fighters;
+create trigger rng_hide_fi before insert or update on public.rng_raid_fighters for each row execute function public.rng_hide_chk();
+
+-- 4. Boards, ranks, roll messages, taunts
+create or replace function public.rng_board(p_token text) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  me uuid := public.rng_session(p_token);
+  today date := (now() at time zone 'Europe/Berlin')::date;
+  champ uuid;
+  streak int := 0;
+  d date;
+begin
+  if me is null then raise exception 'signed_out'; end if;
+  champ := (select account_id from public.rng_daily where day = today - 1 and not public.rng_hidden(account_id)
+             order by best_ep desc, reached_at asc limit 1);          -- a tie goes to whoever got there first
+  if champ is not null then
+    d := today - 1;
+    loop
+      exit when (select account_id from public.rng_daily where day = d and not public.rng_hidden(account_id)
+                  order by best_ep desc, reached_at asc limit 1) is distinct from champ;
+      streak := streak + 1;
+      d := d - 1;
+      exit when streak >= 3650;
+    end loop;
+  end if;
+  return coalesce((
+    select json_agg(json_build_object('id', b.account_id, 'username', a.display, 'data', b.data,
+                                      'crown', b.account_id = champ,
+                                      'crowns', case when b.account_id = champ then streak else 0 end,
+                                      'online', coalesce(a.last_seen > now() - interval '100 seconds', false),
+                                      'month_daily', coalesce(m.total, 0), 'month_days', coalesce(m.days, 0)))
+      from public.rng_board b
+      join public.rng_accounts a on a.id = b.account_id
+      left join (select account_id, sum(best_ep) as total, count(*) as days
+                   from public.rng_daily
+                  where day between date_trunc('month', today)::date and today
+                  group by account_id) m on m.account_id = b.account_id
+      where b.account_id = me or not public.rng_hidden(b.account_id)), '[]'::json);
+end $$;
+
+create or replace function public.rng_rank(p_token text, p_ep bigint) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  dk text := to_char(now() at time zone 'Europe/Berlin', 'YYYY-MM-DD');
+  mk text := to_char(now() at time zone 'Europe/Berlin', 'YYYY-MM');
+  r_all int; r_month int; r_day int;
+begin
+  if public.rng_session(p_token) is null then raise exception 'signed_out'; end if;
+  r_all := (select 1 + count(*)
+    from public.rng_board b,
+         jsonb_array_elements(case when jsonb_typeof(b.data -> 'top_all') = 'array' then b.data -> 'top_all'
+                                   else jsonb_build_array(jsonb_build_object('ep', b.data -> 'best_ep')) end) e
+   where (e ->> 'ep')::bigint >= p_ep and not public.rng_hidden(b.account_id));
+  r_month := (select 1 + count(*)
+    from public.rng_board b,
+         jsonb_array_elements(case when jsonb_typeof(b.data -> 'month' -> 'top') = 'array' then b.data -> 'month' -> 'top'
+                                   else jsonb_build_array(jsonb_build_object('ep', b.data -> 'month' -> 'best_ep')) end) e
+   where not public.rng_hidden(b.account_id) and b.data -> 'month' ->> 'key' = mk and (e ->> 'ep')::bigint >= p_ep);
+  r_day := (select 1 + count(*)
+    from public.rng_board b,
+         jsonb_array_elements(case when jsonb_typeof(b.data -> 'day' -> 'top') = 'array' then b.data -> 'day' -> 'top'
+                                   else jsonb_build_array(jsonb_build_object('ep', b.data -> 'day' -> 'best_ep')) end) e
+   where not public.rng_hidden(b.account_id) and b.data -> 'day' ->> 'key' = dk and (e ->> 'ep')::bigint >= p_ep);
+  return json_build_object('all', r_all, 'month', r_month, 'day', r_day);
+end $$;
+
+create or replace function public.rng_raid_board(p_token text, p_raid bigint) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare a uuid := public.rng_session(p_token);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  return json_build_object(
+    'top', coalesce((select json_agg(json_build_object('uid', t.account_id, 'by', ac.display, 'n', t.n, 'ep', t.ep) order by t.ep desc, t.id)
+                     from public.rng_raid_top t join public.rng_accounts ac on ac.id = t.account_id where t.raid_id = p_raid and not public.rng_hidden(t.account_id)), '[]'::json),
+    'fighters', coalesce((select json_agg(json_build_object('uid', f.account_id, 'by', ac.display, 'rolls', f.rolls, 'dmg', f.dmg) order by f.dmg desc)
+                     from public.rng_raid_fighters f join public.rng_accounts ac on ac.id = f.account_id where f.raid_id = p_raid and not public.rng_hidden(f.account_id)), '[]'::json));
+end $$;
+
+create or replace function public.rng_news(p_token text, p_ev bigint default null, p_rx bigint default null, p_tt bigint default null) returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  return json_build_object(
+    'evmax', (select coalesce(max(id), 0) from public.rng_events),
+    'rxmax', (select coalesce(max(id), 0) from public.rng_reacts),
+    'ttmax', (select coalesce(max(id), 0) from public.rng_taunts),
+    'bloff', (select json_build_object('id', r.id, 'k', r.bl_off_k, 'age', (extract(epoch from now() - r.bl_off_at) * 1000)::bigint)
+              from public.rng_raids r where r.bl_off_at > now() - interval '5 minutes' and r.won_at is null order by r.id desc limit 1),
+    'ev', case when p_ev is null then '[]'::json else coalesce((select json_agg(x order by x.id) from (
+        select e.id, e.account_id as uid, ac.display as by, e.n, e.ep, e.prism, e.trash, t.kind as tt
+        from public.rng_events e join public.rng_accounts ac on ac.id = e.account_id left join public.rng_taunts t on t.event_id = e.id
+        where e.id > p_ev and e.account_id <> a and not public.rng_hidden(e.account_id) and e.at > now() - interval '2 minutes'
+        order by e.id limit 5) x), '[]'::json) end,
+    'rx', case when p_rx is null then '[]'::json else coalesce((select json_agg(y order by y.id) from (
+        select r.id, ac.display as by, r.kind, e.n
+        from public.rng_reacts r join public.rng_events e on e.id = r.event_id join public.rng_accounts ac on ac.id = r.from_id
+        where r.id > p_rx and e.account_id = a and r.at > now() - interval '10 minutes'
+        order by r.id limit 10) y), '[]'::json) end,
+    'tt', case when p_tt is null then '[]'::json else coalesce((select json_agg(z order by z.id) from (
+        select t.id, t.kind, e.id as ev, e.account_id as uid, ac.display as by, e.n, e.ep, e.prism
+        from public.rng_taunts t join public.rng_events e on e.id = t.event_id join public.rng_accounts ac on ac.id = e.account_id
+        where t.id > p_tt and e.account_id <> a and not public.rng_hidden(e.account_id) and t.at > now() - interval '2 minutes'
+        order by t.id limit 5) z), '[]'::json) end);
+end $$;
+
+create or replace function public.rng_is_owner(p uuid) returns boolean
+  language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.rng_accounts a where a.id = p and lower(a.username) = 'whatmoe') $$;
+revoke all on function public.rng_is_owner(uuid) from public, anon, authenticated;
+
+create or replace function public.rng_board(p_token text) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare
+  me uuid := public.rng_session(p_token);
+  ow boolean := public.rng_is_owner(me);
+  today date := (now() at time zone 'Europe/Berlin')::date;
+  champ uuid;
+  streak int := 0;
+  d date;
+begin
+  if me is null then raise exception 'signed_out'; end if;
+  champ := (select account_id from public.rng_daily where day = today - 1 and not public.rng_hidden(account_id)
+             order by best_ep desc, reached_at asc limit 1);          -- a tie goes to whoever got there first
+  if champ is not null then
+    d := today - 1;
+    loop
+      exit when (select account_id from public.rng_daily where day = d and not public.rng_hidden(account_id)
+                  order by best_ep desc, reached_at asc limit 1) is distinct from champ;
+      streak := streak + 1;
+      d := d - 1;
+      exit when streak >= 3650;
+    end loop;
+  end if;
+  return coalesce((
+    select json_agg(json_build_object('id', b.account_id, 'username', a.display, 'data', b.data,
+                                      'crown', b.account_id = champ,
+                                      'crowns', case when b.account_id = champ then streak else 0 end,
+                                      'online', coalesce(a.last_seen > now() - interval '100 seconds', false),
+                                      'month_daily', coalesce(m.total, 0), 'month_days', coalesce(m.days, 0),
+                                      'hidn', b.account_id <> me and public.rng_hidden(b.account_id)))
+      from public.rng_board b
+      join public.rng_accounts a on a.id = b.account_id
+      left join (select account_id, sum(best_ep) as total, count(*) as days
+                   from public.rng_daily
+                  where day between date_trunc('month', today)::date and today
+                  group by account_id) m on m.account_id = b.account_id
+      where b.account_id = me or ow or not public.rng_hidden(b.account_id)), '[]'::json);
+end $$;
+
+create or replace function public.rng_raid_board(p_token text, p_raid bigint) returns json
+  language plpgsql security definer set search_path = public, extensions as $$
+declare a uuid := public.rng_session(p_token); ow boolean := public.rng_is_owner(a);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  return json_build_object(
+    'top', coalesce((select json_agg(json_build_object('uid', t.account_id, 'by', ac.display, 'n', t.n, 'ep', t.ep, 'hidn', public.rng_hidden(t.account_id)) order by t.ep desc, t.id)
+                     from public.rng_raid_top t join public.rng_accounts ac on ac.id = t.account_id where t.raid_id = p_raid and (ow or not public.rng_hidden(t.account_id))), '[]'::json),
+    'fighters', coalesce((select json_agg(json_build_object('uid', f.account_id, 'by', ac.display, 'rolls', f.rolls, 'dmg', f.dmg, 'hidn', public.rng_hidden(f.account_id)) order by f.dmg desc)
+                     from public.rng_raid_fighters f join public.rng_accounts ac on ac.id = f.account_id where f.raid_id = p_raid and (ow or not public.rng_hidden(f.account_id))), '[]'::json));
+end $$;
+
+create or replace function public.rng_news(p_token text, p_ev bigint default null, p_rx bigint default null, p_tt bigint default null) returns json
+  language plpgsql security definer set search_path = public as $$
+declare a uuid := public.rng_session(p_token); ow boolean := public.rng_is_owner(a);
+begin
+  if a is null then raise exception 'signed_out'; end if;
+  return json_build_object(
+    'evmax', (select coalesce(max(id), 0) from public.rng_events),
+    'rxmax', (select coalesce(max(id), 0) from public.rng_reacts),
+    'ttmax', (select coalesce(max(id), 0) from public.rng_taunts),
+    'bloff', (select json_build_object('id', r.id, 'k', r.bl_off_k, 'age', (extract(epoch from now() - r.bl_off_at) * 1000)::bigint)
+              from public.rng_raids r where r.bl_off_at > now() - interval '5 minutes' and r.won_at is null order by r.id desc limit 1),
+    'ev', case when p_ev is null then '[]'::json else coalesce((select json_agg(x order by x.id) from (
+        select e.id, e.account_id as uid, ac.display as by, e.n, e.ep, e.prism, e.trash, t.kind as tt, public.rng_hidden(e.account_id) as hidn
+        from public.rng_events e join public.rng_accounts ac on ac.id = e.account_id left join public.rng_taunts t on t.event_id = e.id
+        where e.id > p_ev and e.account_id <> a and (ow or not public.rng_hidden(e.account_id)) and e.at > now() - interval '2 minutes'
+        order by e.id limit 5) x), '[]'::json) end,
+    'rx', case when p_rx is null then '[]'::json else coalesce((select json_agg(y order by y.id) from (
+        select r.id, ac.display as by, r.kind, e.n
+        from public.rng_reacts r join public.rng_events e on e.id = r.event_id join public.rng_accounts ac on ac.id = r.from_id
+        where r.id > p_rx and e.account_id = a and r.at > now() - interval '10 minutes'
+        order by r.id limit 10) y), '[]'::json) end,
+    'tt', case when p_tt is null then '[]'::json else coalesce((select json_agg(z order by z.id) from (
+        select t.id, t.kind, e.id as ev, e.account_id as uid, ac.display as by, e.n, e.ep, e.prism, public.rng_hidden(e.account_id) as hidn
+        from public.rng_taunts t join public.rng_events e on e.id = t.event_id join public.rng_accounts ac on ac.id = e.account_id
+        where t.id > p_tt and e.account_id <> a and (ow or not public.rng_hidden(e.account_id)) and t.at > now() - interval '2 minutes'
+        order by t.id limit 5) z), '[]'::json) end);
+end $$;
+
+notify pgrst, 'reload schema';
