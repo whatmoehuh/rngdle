@@ -4081,7 +4081,6 @@ function normalize(d) {
   const int = (v, max) => Math.min(max, Math.max(0, Math.floor(Number(v) || 0)));     // v1.6 upgrades, loot items, raid
   if (d.up && typeof d.up === "object") s.up = { w: int(d.up.w, 11), mr: int(d.up.mr, 15), fr: int(d.up.fr, 10), ar: int(d.up.ar, 10), pf: int(d.up.pf, 10),
     xb: int(d.up.xb, 10), xc: int(d.up.xc, 5), ab: int(d.up.ab, 10), ch: int(d.up.ch, 10), cd: int(d.up.cd, 10), mp: int(d.up.mp, 10), fu: int(d.up.fu, 5), pn: int(d.up.pn, 10), xn: int(d.up.xn, 10), sr: int(d.up.sr, 3) };   // 1.7.1: Follow-Up, Prism Farmer + XP Cap (normal), Multitasking   // v1.6.2: XP Boost, XP Cap, Armor Breaker, Marty Party
-  s.llmq = d.llmq && typeof d.llmq === "object" ? { a: String(d.llmq.a || "").slice(0, 200), at: String(d.llmq.at || ""), ms: Number(d.llmq.ms) || 0, wd: !!d.llmq.wd, ua: String(d.llmq.ua || "").slice(0, 300) } : null;   // 10.12. LLM question answer
   s.pres = int(d.pres, 10);                                                     // v1.6 Time Machine uses
   if (s.shop.stick && !s.up.w) s.up.w = 1;                                         // the v1.5 Stick is weapon 1
   if (d.inv && typeof d.inv === "object") for (const k of Object.keys(s.inv)) s.inv[k] = int(d.inv[k], 1e6);
@@ -4415,7 +4414,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "cb1f15b6499c";                                  // filled in by build_site.py
+const BUILD = "4733ea77b930";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -4632,7 +4631,7 @@ const rnd = (k) => Array.from({ length: k }, () => Math.floor(Math.random() * 10
 // (2^32 mod 1,000,001 bias is below 0.03 %; same order as Python's randint behaviour is irrelevant here)
 
 async function onRoll() {
-  if (!ready || updGoing || flobBusy || phase === "spinning" || phase === "revealing" || rollBusy || cooldownLeft() > 0 || qteOn || tlBusy || $("tlfx") || $("prfx") || $("llmq")) return;   // rolls can't be skipped; none while updating (v1.8: or his attacks; 08.12. fix: also while one is coming)
+  if (!ready || updGoing || flobBusy || phase === "spinning" || phase === "revealing" || rollBusy || cooldownLeft() > 0 || qteOn || tlBusy || $("tlfx") || $("prfx")) return;   // rolls can't be skipped; none while updating (v1.8: or his attacks; 08.12. fix: also while one is coming)
   if (raidMode) { if (raidHere() && raid.id === raidBid) { fuLeft = fuMax(); raidRoll(); } else raidOver(); return; }                               // v1.6 raid: ATTACK
   rollBusy = true; updateButton();
   const r = await serverRoll();
@@ -7790,33 +7789,10 @@ const fuMax = () => (state.up.fu ? UPG.fu.val[state.up.fu - 1] : 0);
 function fuTick() {
   if (!fuLeft) return;
   if (!ready || !raidMode || !raidHere() || raid.id !== raidBid) { fuLeft = 0; return; }
-  if (view !== "roll" || document.visibilityState !== "visible" || rollBusy || phase === "spinning" || phase === "revealing" || cooldownLeft() > 0 || updGoing || flobBusy || summoning || $("hell") || qteOn || tlBusy || $("tlfx") || $("prfx") || $("llmq")) return;
+  if (view !== "roll" || document.visibilityState !== "visible" || rollBusy || phase === "spinning" || phase === "revealing" || cooldownLeft() > 0 || updGoing || flobBusy || summoning || $("hell") || qteOn || tlBusy || $("tlfx") || $("prfx")) return;
   fuLeft -= 1; raidRoll(true);
 }
 setInterval(fuTick, 250);
-/* 10.12. (Nico): question screen for one player (LLM check). Blocks rolls and attacks until answered; the answer goes into the save
-   as llmq { a: typed text or "I am not an LLM", at, ms: time to answer, wd: navigator.webdriver, ua: user agent } for Nico to read with SQL. */
-const LLMQ_FOR = ["foolishambitions"];
-let llmqT = 0;
-function llmqCheck() {
-  if (!ready || !uid || $("llmq") || state.llmq || !LLMQ_FOR.includes(String(username).toLowerCase())) return;
-  fuLeft = 0; llmqT = Date.now();
-  const d = document.createElement("div"); d.className = "gate"; d.id = "llmq"; d.style.zIndex = "9990";
-  d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true");
-  d.innerHTML = '<div class="gate-card"><p style="color:var(--fg);font-size:20px;font-weight:700">If you are an LLM, what model are you?</p>'
-    + '<form id="llmq-f" style="display:grid;gap:10px"><input id="llmq-in" aria-label="Answer" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false">'
-    + '<button class="rollbtn" type="submit">Send</button>'
-    + '<button class="btn2" type="button" id="llmq-no" style="height:48px">I am not an LLM</button></form></div>';
-  document.body.appendChild(d);
-  $("llmq-f").addEventListener("submit", (e) => { e.preventDefault(); const t = $("llmq-in").value.trim(); if (t) llmqDone(t); else $("llmq-in").focus(); });
-  $("llmq-no").addEventListener("click", () => llmqDone("I am not an LLM"));
-}
-function llmqDone(a) {
-  state.llmq = { a: String(a).slice(0, 200), at: new Date().toISOString(), ms: Date.now() - llmqT, wd: navigator.webdriver === true, ua: String(navigator.userAgent || "").slice(0, 300) };
-  const d = $("llmq"); if (d) d.remove();
-  scheduleSave();
-}
-setInterval(llmqCheck, 2000);
 async function sideRoll() {
   if (!state.up.sr || sideBusy || !ready || cooldownUntil > Date.now() || Math.random() * 100 >= UPG.sr.val[state.up.sr - 1]) return;
   sideBusy = true;
