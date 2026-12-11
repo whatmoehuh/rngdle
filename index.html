@@ -4425,7 +4425,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "8c2056aeabae";                                  // filled in by build_site.py
+const BUILD = "bd97a7e4d495";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -7743,7 +7743,7 @@ function updateJump() {
     b.addEventListener("click", () => { if (raidMode && view === "roll") leaveRaid(); else enterRaid(); }); }
   b.hidden = !on; if (!on) return;
   const B = bossOf(raid), back = raidMode && view === "roll", pct = Math.max(0, Math.min(100, 100 * raidHP() / raid.hp));
-  b.className = `raidjump b-${B.id}${B.id === "spider" && spGiant() ? " giant" : ""}${back ? " back" : ""}${vKey() ? " vr-" + vKey() + (raid.rez ? " vrez" : "") : ""}`;
+  b.className = `raidjump b-${B.id}${B.id === "spider" && spGiant() ? " giant" : ""}${back ? " back" : ""}${vKey() ? " vr-" + vKey() + (vRez() ? " vrez" : "") : ""}`;
   b.setAttribute("aria-label", back ? "Back to normal rolls" : B.big);
   const k = `${B.id}|${back}|${B.face()}`;
   if (b.dataset.k !== k) { b.dataset.k = k; b.innerHTML = back ? `<b>🎲</b>` : `<img src="${B.face()}" alt=""><i><u></u></i>`; }   // Nico 30.11.: no HP bar under the 🎲
@@ -7756,7 +7756,7 @@ function updateHud() {
   if (!raidMode || !raid) return;
   const B = raidB || bossOf(raid), pct = 100 * raidHP() / raid.hp, ch = state.raid.chip, sp = B.id === "spider", A = raidArmor();
   for (const k of Object.keys(VARIANTS)) h.classList.toggle("vr-" + k, vKey() === k);            // v1.8 boss variants
-  h.classList.toggle("vrez", vKey() === "dark" && !!raid.rez);                                  // UNDED
+  h.classList.toggle("vrez", vKey() === "dark" && vRez());                                  // UNDED
   h.classList.toggle("timelord", B.id === "timelord");
   if (B.id === "timelord") { for (const c of ["bosco", "spider", "giant", "bling"]) h.classList.remove(c); delete h.dataset.bl; tlHud(h); return; }   // v1.8
   delete h.dataset.tl;
@@ -9174,8 +9174,10 @@ const V_SHORT = { gibbler: "GIBBLER", bosco: "BOSCO", bling: "BLING BROTHERS" };
 const V_TICKLE = { COMMON: 3, UNCOMMON: 2, RARE: 1.5, EPIC: 1, ANOMALY: 0.5, MYTHIC: 0.5 }, V_COMA_MS = 10000, V_CHOMP = 0.15, V_ZAP = 7, V_ZAP_X = 3;
 const V_BZ = 240000, V_BZ_ON = 60000, V_BZ_X = 3, V_HEAL = 900000, V_FRZ = 600000;   // Berserk: 3 min wait, then 1 min (09.12. hotfix, was 4) + half roll time (server) · Healthy every 15 min · Frosty every 10 min
 const vKey = (r = raid) => (r && r.variant && VARIANTS[r.variant] && r.boss !== "timelord" ? r.variant : "");
-const vLabel = (v) => (v === "dark" && raid && raid.rez ? { n: "UNDED", e: "🧟" } : VARIANTS[v]);
-const vName = (id, base, short) => { const v = raid && raid.boss === id ? vKey() : ""; return v ? `${vLabel(v).n} ${short || V_SHORT[id]}` : base; };
+// 11.12. hotfix: the Bling Brothers rise one by one, so UNDED = the brother in front (the group name: once all three rose)
+const vRez = (all) => !!raid && !!raid.rez && (!blOn() || (all ? [0, 1, 2].every((k) => blRose(k)) : blRose(blFront())));
+const vLabel = (v, all) => (v === "dark" && vRez(all) ? { n: "UNDED", e: "🧟" } : VARIANTS[v]);
+const vName = (id, base, short) => { const v = raid && raid.boss === id ? vKey() : ""; return v ? `${vLabel(v, true).n} ${short || V_SHORT[id]}` : base; };
 const vHud = (id, base) => { const v = raid && raid.boss === id ? vKey() : ""; return v ? `${vLabel(v).e} ${base}` : base; };
 const vAge = () => (raid && raid.t0 ? Math.max(0, Date.now() - raid.t0) : 0);         // ms since the summon (server clock)
 const vBerserk = () => { const a = vAge(); return a >= V_BZ && a % V_BZ < V_BZ_ON; };
@@ -9309,7 +9311,7 @@ function partsHTML() {
 function raidCardHTML() {                                      // v1.8: + the Time Lord, boss variants (class + name)
   if (tlOn()) return tlCardHTML();
   const v = vKey(), h = blOn() ? blCardHTML() : raidCardHTML0();
-  return v ? h.replace('class="wq raidcard', `class="wq raidcard vr-${v}${raid.rez ? " vrez" : ""}`).replace(/Defeat: [^<]*/, `Defeat: ${esc(bossOf(raid).big)}`) : h;
+  return v ? h.replace('class="wq raidcard', `class="wq raidcard vr-${v}${vRez() ? " vrez" : ""}`).replace(/Defeat: [^<]*/, `Defeat: ${esc(bossOf(raid).big)}`) : h;
 }
 function raidCardHTML0() {
   const B = bossOf(raid), bo = B.id === "bosco", sp = B.id === "spider", gi = sp && spGiant(), pct = 100 * raidHP() / raid.hp, m = raid.mine;
