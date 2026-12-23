@@ -117,7 +117,7 @@ body.glass .tabs { background: linear-gradient(to bottom, rgb(12 14 20 / .5) 55%
   font: italic 700 20px/1.3 Georgia, "Times New Roman", serif; letter-spacing: .08em; color: #ff3322; text-shadow: 0 0 10px #ff1a0aaa, 0 0 2px #000; animation: nx-beast 4.2s ease-in-out both; }
 @keyframes nx-beast { 0% { opacity: 0; transform: translateY(-6px); } 18%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 /* v1.4.2 Evil Flob asks to be equipped (bottom corner, above the roll button) */
-#flobask { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); z-index: 9600; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 8px;
+#flobask { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 112px + var(--nh, 0px)); z-index: 9600; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 8px;
   border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; animation: nx-flobin 9s ease-in-out both; }
 #flobask img { width: 54px; height: 54px; image-rendering: pixelated; border-radius: 12px; box-shadow: 0 0 14px #ff1a0a99, 0 0 0 2px #2a0606; animation: nx-flobbob 1.6s ease-in-out infinite; }
 #flobask span { max-width: 190px; padding: 8px 11px; border-radius: 12px 12px 2px 12px; background: #140505f0; border: 1px solid #ff33226e; color: #ff5544; font: italic 700 13px/1.35 Georgia, "Times New Roman", serif; text-align: left; text-shadow: 0 0 8px #ff1a0a66; }
@@ -135,8 +135,10 @@ body.glass .tabs { background: linear-gradient(to bottom, rgb(12 14 20 / .5) 55%
 .tsw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
 .tsw[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
 .tsw[aria-checked="true"]::after { transform: translateX(18px); background: #fff; }
-:is(#mythmsg, #tauntmsg) { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); z-index: 9700; width: min(94vw, 420px); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px;
+/* 1.8.1: every message sits above the roll button (bottom edge when there is none), never over the tabs. --nb / --mm / --nh come from noteSpot() */
+:is(#mythmsg, #tauntmsg) { position: fixed; left: 50%; bottom: var(--nb, calc(12px + env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); z-index: 9700; width: min(94vw, 420px); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px;
   padding: 9px 10px 9px 12px; border-radius: 16px; background: #1a1206f2; border: 1px solid #ffd23f66; box-shadow: 0 8px 30px #000a, 0 0 18px #ffb40a33; color: #fff4d6; animation: nx-mmin .45s cubic-bezier(.2,.8,.2,1) both; }
+body:has(> #lootfx) :is(#mythmsg, #tauntmsg) { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }   /* not over the loot box buttons */
 :is(#mythmsg, #tauntmsg).out { animation: nx-mmout .35s ease-in both; }
 :is(#mythmsg, #tauntmsg).prism { background: #0d0d16f2; border-color: #c86bff88; box-shadow: 0 8px 30px #000a, 0 0 18px #6f8cff44; }
 :is(#mythmsg, #tauntmsg) .av { width: 40px; height: 40px; border-radius: 10px; display: block; --pr: 10px; }
@@ -152,11 +154,11 @@ body.glass .tabs { background: linear-gradient(to bottom, rgb(12 14 20 / .5) 55%
 :is(#mythmsg, #tauntmsg) .mmreact:disabled { font-size: 18px; opacity: .85; }
 :is(#mythmsg, #tauntmsg) .mmreact { display: grid; place-items: center; padding: 0; }
 :is(#mythmsg, #tauntmsg) .mmreact svg { width: 24px; height: 24px; }
-:is(#mythmsg, #tauntmsg) .mmpick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+:is(#mythmsg, #tauntmsg) .mmpick { grid-column: 1 / -1; order: -1; max-height: 50vh; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 :is(#mythmsg, #tauntmsg) .mmpick[hidden] { display: none; }
 :is(#mythmsg, #tauntmsg) .mmpick button { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 12px; border: 1px solid #ffd23f55; background: #ffffff12; color: #fff; font: 700 14px system-ui, sans-serif; cursor: pointer; }
 :is(#mythmsg, #tauntmsg) .mmpick img { width: 34px; height: 34px; border-radius: 8px; image-rendering: auto; }
-:is(#mythmsg, #tauntmsg) .mmtt { position: absolute; left: 34px; top: 34px; width: 30px; height: 30px; border-radius: 8px; border: 2px solid #ffd23f; box-shadow: 0 2px 8px #000a; object-fit: cover; }   /* 1.7.1 taunt */
+:is(#mythmsg, #tauntmsg) .mmtt { position: absolute; left: 34px; bottom: 12px; width: 30px; height: 30px; border-radius: 8px; border: 2px solid #ffd23f; box-shadow: 0 2px 8px #000a; object-fit: cover; }   /* 1.7.1 taunt */
 :is(#mythmsg, #tauntmsg) .mmtt.blh { object-fit: contain; background: #000; }
 #tauntmsg .ttbar { grid-column: 1 / -1; display: block; height: 3px; border-radius: 2px; background: #ffffff1f; overflow: hidden; }
 #tauntmsg .ttbar u { display: block; height: 100%; background: #ffd23f; transform-origin: left; animation: nx-ttbar 15s linear both; }
@@ -164,8 +166,8 @@ body.glass .tabs { background: linear-gradient(to bottom, rgb(12 14 20 / .5) 55%
 #tauntmsg .tts { font-style: normal; font-variant-numeric: tabular-nums; }
 @keyframes nx-ttbar { to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { #tauntmsg .ttbar u { animation: none; } }
-@keyframes nx-mmin { from { opacity: 0; transform: translate(-50%, -24px); } to { opacity: 1; transform: translate(-50%, 0); } }
-@keyframes nx-mmout { to { opacity: 0; transform: translate(-50%, -18px); } }
+@keyframes nx-mmin { from { opacity: 0; transform: translate(-50%, 24px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes nx-mmout { to { opacity: 0; transform: translate(-50%, 18px); } }
 #jerrypop { position: fixed; inset: 0; z-index: 9900; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; animation: nx-jerry 2.6s ease-out both; }
 #jerrypop img { width: min(62vw, 260px); height: auto; border-radius: 22px; box-shadow: 0 10px 40px #000c; image-rendering: auto; }
 #jerrypop span { padding: 6px 12px; border-radius: 10px; background: #000b; color: #fff; font: 600 15px system-ui, sans-serif; }
@@ -740,7 +742,7 @@ img { max-width: 100%; }
 .xpdrop { display: inline-block; padding: 2px 10px; border-radius: 10px; font-family: var(--f-num); font-weight: 800; font-size: 13px; color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); animation: xpup .6s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes xpup { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.lvup { position: fixed; z-index: 60; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: min(440px, calc(100% - 32px));
+.lvup { position: fixed; z-index: 60; left: 50%; bottom: calc(var(--nb, calc(12px + env(safe-area-inset-bottom, 0px))) + var(--mm, 0px)); transform: translateX(-50%); width: min(440px, calc(100% - 32px));
   display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; text-align: left;
   background: color-mix(in srgb, var(--mythic) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--mythic) 55%, var(--line));
   box-shadow: 0 18px 50px -18px rgba(0,0,0,.9), 0 0 30px -10px color-mix(in srgb, var(--mythic) 60%, transparent); animation: lvin .5s cubic-bezier(.2,.7,.2,1) both; }
@@ -748,7 +750,7 @@ img { max-width: 100%; }
 .lvup .lvt { display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
 .lvup .lvt b { color: var(--fg); font-size: 14px; }
 .lvup .un { color: var(--mythic); font-weight: 700; }
-@keyframes lvin { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes lvin { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* rolled scores: a faint wash of the tier color */
 .row.tinted { background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 9%, transparent), color-mix(in srgb, var(--rc) 2%, transparent) 60%, transparent); }
@@ -2116,6 +2118,64 @@ body.rolling .bg-casino .ball { opacity: 1; }
 html.raid.spider .stage { border-color: #363a68; background: linear-gradient(180deg, #0f0f28f0, #06050ff0); }
 html.raid.spider.giant .stage { border-color: #7a1a22; background: linear-gradient(180deg, #22060af0, #0e0204f0); }
 .stage.spshake { animation: spshake .45s linear; }
+/* 16.12. 100 MILLION: a damage cinematic in the PRISMATIC style (~4 s). Canvas sparks + a few small DOM pieces; transform/opacity only, no blur, no masks. */
+#bigx { position: fixed; inset: 0; z-index: 9620; overflow: hidden; touch-action: none; opacity: 0; transition: opacity .3s ease;
+  background: radial-gradient(120% 80% at 50% 42%, #170b04, #080403 60%, #020101); }
+#bigx.on { opacity: 1; }
+#bigx.out { opacity: 0; transition: opacity .45s ease; }
+#bigx.heal { background: radial-gradient(120% 80% at 50% 42%, #04160b, #020a05 60%, #010201); }
+#bigx .bxcv { position: absolute; inset: 0; width: 100%; height: 100%; }
+#bigx .bx-rays { position: absolute; left: 50%; top: 45%; width: 110vmax; height: 110vmax; margin: -55vmax 0 0 -55vmax; opacity: 0; transform: scale(.4);
+  background: repeating-conic-gradient(rgba(255, 196, 70, 0) 0deg, rgba(255, 196, 70, .26) 5deg, rgba(255, 196, 70, 0) 10deg, rgba(255, 196, 70, 0) 22.5deg);
+  transition: opacity .35s ease-out, transform 2.4s cubic-bezier(.1, .7, .3, 1); }
+#bigx.heal .bx-rays { background: repeating-conic-gradient(rgba(90, 255, 140, 0) 0deg, rgba(90, 255, 140, .2) 5deg, rgba(90, 255, 140, 0) 10deg, rgba(90, 255, 140, 0) 22.5deg); }
+#bigx.boom .bx-rays { opacity: 1; transform: scale(1); }
+#bigx .bx-vig { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, transparent 0, transparent 16%, rgba(2, 1, 1, .7) 50%, #020101 82%); }
+#bigx.heal .bx-vig { background: radial-gradient(circle at 50% 45%, transparent 0, transparent 16%, rgba(1, 3, 2, .7) 50%, #010201 82%); }
+#bigx .bx-face { position: absolute; left: 50%; top: 13%; width: 92px; height: 92px; margin-left: -46px; opacity: 0; transform: translateY(-18px); transition: opacity .4s .1s, transform .5s .1s; }
+#bigx.on .bx-face { opacity: 1; transform: none; }
+#bigx .bx-face img { display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; }
+#bigx .bx-face.hit img { animation: bx-hit .65s ease-out; }
+#bigx .bx-face.ko img { opacity: .35; transform: rotate(-12deg) translateY(10px); transition: opacity .6s .5s, transform .6s .5s; }
+@keyframes bx-hit { 0% { transform: scale(1.25); filter: brightness(3.5); } 20% { transform: translate(-10px, 5px) rotate(-8deg) scale(.92); } 45% { transform: translate(7px, -3px) rotate(5deg); filter: brightness(1.5); } 70% { transform: translate(-3px, 1px) rotate(-2deg); } 100% { transform: none; filter: none; } }
+#bigx .bx-title { position: absolute; left: 0; right: 0; top: 30%; text-align: center; white-space: nowrap; font: 700 clamp(22px, 7.6vw, 36px)/1 var(--f-display); letter-spacing: .16em; padding-left: .16em; }
+#bigx .bx-title span { display: inline-block; opacity: 0; color: transparent; -webkit-background-clip: text; background-clip: text; background-size: 200% 100%;
+  background-image: linear-gradient(90deg, #fff6c8, #ffd23f 25%, #ff8a0a 50%, #ffd23f 75%, #fff6c8); }
+#bigx.heal .bx-title span { background-image: linear-gradient(90deg, #e6ffee, #5aff8a 25%, #19d6a6 50%, #5aff8a 75%, #e6ffee); }
+#bigx.on .bx-title span { animation: bx-letter .5s cubic-bezier(.2, 1.6, .4, 1) calc(.2s + var(--i) * .085s) both, pflow 1.4s linear calc(var(--i) * -.12s) infinite; }
+@keyframes bx-letter { from { opacity: 0; transform: translateY(.6em) scale(2.3); } to { opacity: 1; transform: none; } }
+#bigx .bx-big { position: absolute; left: 0; right: 0; top: 45%; margin-top: -.5em; text-align: center; font: 800 clamp(76px, 27vw, 128px)/1 var(--f-display); }
+#bigx .bx-big b { display: inline-block; opacity: 0; color: #ffd23f; text-shadow: 0 0 .12em #ff8a0a, 0 0 .35em rgba(255, 110, 10, .6), 0 .05em 0 #5a2a04; }
+#bigx.ko .bx-big { font-size: clamp(44px, 14.5vw, 70px); margin-top: -.5em; }
+#bigx.heal .bx-big b { color: #5aff8a; text-shadow: 0 0 .12em #1aff5a, 0 0 .35em rgba(26, 255, 90, .5), 0 .05em 0 #033a12; }
+#bigx.boom .bx-big b { animation: bx-slam .6s cubic-bezier(.2, .9, .3, 1.25) both, bx-throb 1.1s ease-in-out .7s infinite alternate; }
+#bigx.heal.boom .bx-big b { animation: bx-rise .8s cubic-bezier(.2, .9, .3, 1.2) both, bx-throb 1.1s ease-in-out .8s infinite alternate; }
+@keyframes bx-slam { 0% { opacity: 0; transform: scale(4.5); } 40% { opacity: 1; transform: scale(.86); } 68% { transform: scale(1.07); } 100% { opacity: 1; transform: none; } }
+@keyframes bx-rise { from { opacity: 0; transform: translateY(80px) scale(.55); } to { opacity: 1; transform: none; } }
+@keyframes bx-throb { from { opacity: 1; transform: none; } to { opacity: 1; transform: scale(1.045); } }
+#bigx .bx-bar { position: absolute; left: 50%; top: 62%; width: min(84vw, 360px); margin-left: calc(min(84vw, 360px) / -2); opacity: 0; transform: translateY(16px); transition: opacity .4s .2s, transform .4s .2s; }
+#bigx.on .bx-bar { opacity: 1; transform: none; }
+#bigx .bx-bt { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; font: 700 13px/1 var(--f-display); letter-spacing: .08em; color: #ffe9b0; white-space: nowrap; }
+#bigx.heal .bx-bt { color: #d8ffe2; }
+#bigx .bx-bt span { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+#bigx .bx-hp { position: relative; height: 18px; border-radius: 9px; background: #2a0d07; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+#bigx .bx-hp i { position: absolute; inset: 0; border-radius: 9px; transform-origin: 0 50%; background: linear-gradient(180deg, #ff7a4a, #d61e0a); transition: transform .55s cubic-bezier(.3, .8, .3, 1); }
+#bigx .bx-hp u { position: absolute; top: -3px; bottom: -3px; border-radius: 4px; background: #fff; box-shadow: 0 0 14px #ffd23f, 0 0 4px #fff; opacity: 0; transition: opacity .12s; }
+#bigx .bx-hp u.on { opacity: 1; }
+#bigx.heal .bx-hp u { background: #8dffb2; box-shadow: 0 0 16px #1aff5a, 0 0 4px #fff; }
+#bigx .bx-shard { position: absolute; top: 0; height: 18px; border-radius: 2px; background: linear-gradient(180deg, #fff, #ffd23f 60%, #ff8a0a); box-shadow: 0 0 10px #ffb43a; animation: bx-shard 1.15s cubic-bezier(.25, .2, .55, 1) forwards; }
+@keyframes bx-shard { 0% { transform: none; opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+#bigx .bx-dmg { margin-top: 14px; text-align: center; color: #fff; font: 700 clamp(26px, 8.4vw, 40px)/1 var(--f-num); font-variant-numeric: tabular-nums; text-shadow: 0 0 16px rgba(255, 190, 70, .65);
+  opacity: 0; transform: translateY(10px) scale(.9); transition: opacity .25s, transform .35s cubic-bezier(.2, 1.6, .4, 1); }
+#bigx.heal .bx-dmg { text-shadow: 0 0 16px rgba(26, 255, 90, .6); }
+#bigx.hit2 .bx-dmg { opacity: 1; transform: none; }
+#bigx .bx-flash { position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, #fff 0, #fff 13%, rgba(255, 220, 130, .92) 38%, rgba(255, 120, 30, .45) 68%, rgba(255, 255, 255, .1) 100%); }
+#bigx.heal .bx-flash { background: radial-gradient(circle at 50% 45%, #fff 0, rgba(180, 255, 205, .9) 28%, rgba(26, 255, 90, .35) 66%, transparent 100%); }
+#bigx .bx-flash.go { animation: pflash .9s ease-out forwards; }
+#bigx.lm .bx-title span, #bigx.lm .bx-big b { animation: none; opacity: 1; }
+#bigx.lm .bx-rays { display: none; }
+@media (prefers-reduced-motion: reduce) { #bigx .bx-title span, #bigx .bx-big b, #bigx .bx-face.hit img { animation: none !important; opacity: 1; } #bigx .bx-rays, #bigx .bx-shard { display: none; } }
 @keyframes spshake { 0%, 100% { transform: none; } 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
 .dmgpop.blk { color: #cfd8e4; font-size: 26px; text-align: center; text-shadow: 0 0 8px #5a6a80, 0 2px 0 #10151c; }
 .dmgpop.blk small { display: block; font-size: 14px; letter-spacing: .25em; color: #eef3f9; }
@@ -3019,7 +3079,7 @@ html.tlwarn #raidhud .tlwho .tl-f { box-shadow: 0 0 0 2px #ff3048, 0 0 12px #ff3
 #tlfx.fin.gods .tf-gods img { opacity: 0; transform: translateY(30vh); filter: sepia(1) brightness(.5); transition: opacity 1.2s calc(var(--i) * .2s), transform 1.4s ease-in calc(var(--i) * .2s); }
 @media (prefers-reduced-motion: reduce) {
   .altar.full .al-clk, .al-s img, .al-btn.go, #prfx .pf-rays, #prfx .pf-sp i, #prfx.on .pf-gem, #prfx.pd *, #prfx.pd::before, .tlface .tlclock, .tlface .tl-g, .tlgc.full, .tlgcbar.full em, .tlpop, body.tlhurt .wrap,
-  #tlfx *, #tlfx *::before, #tlfx *::after, .qte * { animation: none !important; }
+  #tlfx *, #tlfx *::before, #tlfx *::after { animation: none !important; }   /* 23.12.: not his attacks (.qte): their animations are the timing */
 }
 /* ---- boss variants: a recolour (filter on the boss pictures) + a chip ---- */
 .vr-red .rh-av > img, #prfx.vr-red .pd-face, .raidcard.vr-red .rface img, .vr-red .blstage img, .raidjump.vr-red img { filter: sepia(1) saturate(5) hue-rotate(-50deg) brightness(.95); }
@@ -4020,7 +4080,7 @@ function emptyState() { return { version: 2, rev: 0, xp: 0, xp_found: [], cos: {
   pres: 0, up: { w: 0, mr: 0, fr: 0, ar: 0, pf: 0, xb: 0, xc: 0, ab: 0, ch: 0, cd: 0, mp: 0, fu: 0, pn: 0, xn: 0, sr: 0 }, inv: { boost: 0, party: 0, auto: 0, autoxl: 0, reroll: 0, chip: 0, marty: 0, minion: 0 }, raid: { got: [], box: 0, gbox: 0, opened: 0, seen: 0, rolls: 0, parts: 0, chip: 0, tre: 0, gop: 0, gw: 0, bw: 0, fin: 0, jack: 0, tc: {}, ep: 0, best: null,
     wbox: 0, wop: 0, sp: 0, sw: 0, blk: 0, gh: 0, mas: 0, gs: 0, abk: 0,   // v1.6.2 spider: web boxes, parts, wins, blocked / giant / massive hits, giant seen
     blbox: 0, blop: 0, bl: 0, lw: 0, ko: 0, scr: 0, tax: 0, stun: 0, blt: null,
-    prf: 0, off: 0, tbox: 0, tbop: 0, tw: 0, vw: 0, par: 0, perf: 0, stab: 0, frc: 0, fro: 0, gcf: 0, tlz: null, tlg: null, tlw: 0 },   // v1.8: prisms found, offers, Time Boxes, Time Lord + variant wins, parries, stabs, fridge (shut / opened), Paradox shots, parts / shots / end seen   // v1.7 Bling Brothers: bling boxes, bling found, wins, knockouts, dizzled, tax paid, stunned, tax to pay back {id, n, paid}
+    prf: 0, off: 0, tbox: 0, tbop: 0, tw: 0, vw: 0, par: 0, perf: 0, stab: 0, frc: 0, fro: 0, gcf: 0, tlz: null, tlg: null, tlw: 0, tlm: null },   // v1.8: prisms found, offers, Time Boxes, Time Lord + variant wins, parries, stabs, fridge (shut / opened), Paradox shots, parts / shots / end seen   // v1.7 Bling Brothers: bling boxes, bling found, wins, knockouts, dizzled, tax paid, stunned, tax to pay back {id, n, paid}
   day: emptyPeriod(periodKey("day")), month: emptyPeriod(periodKey("month")) }; }
 function normPeriod(d, p) {
   if (!d || typeof d !== "object" || typeof d.key !== "string") return emptyPeriod(periodKey(p));
@@ -4095,6 +4155,7 @@ function normalize(d) {
     blt: Rd.blt && typeof Rd.blt === "object" ? { id: Number(Rd.blt.id) || 0, n: int(Rd.blt.n, 1e9), paid: Rd.blt.paid ? 1 : 0 } : null,
     prf: int(Rd.prf, 1e6), off: int(Rd.off, 1e6), tbox: int(Rd.tbox, 1e6), tbop: int(Rd.tbop, 1e9), tw: int(Rd.tw, 1e6), vw: int(Rd.vw, 1e6), par: int(Rd.par, 1e9), perf: int(Rd.perf, 1e9),   // v1.8
     stab: int(Rd.stab, 1e9), frc: int(Rd.frc, 1e9), fro: int(Rd.fro, 1e9), gcf: int(Rd.gcf, 1e6), tlw: Number(Rd.tlw) || 0,
+    tlm: Rd.tlm && typeof Rd.tlm === "object" ? { id: Number(Rd.tlm.id) || 0, n: int(Rd.tlm.n, 9), t: int(Rd.tlm.t, 1e15) } : null,   // 23.12.: his hits in a row, stunned until
     tlz: Rd.tlz && typeof Rd.tlz === "object" ? { id: Number(Rd.tlz.id) || 0, z: int(Rd.tlz.z, 5) } : null, tlg: Rd.tlg && typeof Rd.tlg === "object" ? { id: Number(Rd.tlg.id) || 0, n: int(Rd.tlg.n, 1e6) } : null,
     tc: Object.fromEntries(RARITY_ORDER.map((t) => [t, int((Rd.tc || {})[t], 1e9)])), ep: Math.max(0, Number(Rd.ep) || 0),   // v1.6.1 raid stats (from 1.6.1 on)
     best: Rd.best && typeof Rd.best.number === "number" ? { number: Rd.best.number, ep: Number(Rd.best.ep) || 0, tier: String(Rd.best.tier || "") } : null };   // v1.6.1: golden boxes, Lucky Chip charges
@@ -4425,7 +4486,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "bd97a7e4d495";                                  // filled in by build_site.py
+const BUILD = "b255ced2086c";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -5332,7 +5393,7 @@ function updateButton() {
   else {
     const idle = phase === "idle" || phase === "done", wait = cooldownLeft();
     if (idle && (rollBusy || wait > 0)) {
-      text = rollBusy ? (raidMode ? "ATTACKING…" : "ROLLING…") : raidMode && blStunned > Date.now() ? `😵 STUNNED ${Math.ceil(wait / 1000)}s` : `NEXT ${raidMode ? "ATTACK" : "ROLL"} IN ${Math.ceil(wait / 1000)}s`; st = rollBusy ? "roll" : "cool"; btn.dataset.cd = "1";
+      text = rollBusy ? (raidMode ? "ATTACKING…" : "ROLLING…") : raidMode && blStunned > Date.now() ? `😵 STUNNED ${wait > 60000 ? vClock(wait) : Math.ceil(wait / 1000) + "s"}` : `NEXT ${raidMode ? "ATTACK" : "ROLL"} IN ${Math.ceil(wait / 1000)}s`; st = rollBusy ? "roll" : "cool"; btn.dataset.cd = "1";
     } else {
       delete btn.dataset.cd;
       text = raidMode ? (phase === "spinning" || phase === "revealing" ? "ATTACKING…" : raidHere() ? "ATTACK" : "LEAVE RAID") : { idle: "ROLL", spinning: "ROLLING…", revealing: "ROLLING…", done: "ROLL" }[phase];
@@ -5539,8 +5600,15 @@ async function serverRankNote(res) {
 }
 
 /* ================= patch notes ================= */
-const APP_VERSION = "1.8.0", SEEN_KEY = "rngdle-seen-patch";
+const APP_VERSION = "1.8.1", SEEN_KEY = "rngdle-seen-patch";
 const PATCHES = [{
+  from: "1.8.0", to: "1.8.1", date: "23.12.2026",   // Nico's wording (23.12.)
+  sections: [
+    ["Raid Boss Fight", ["Attacks over 100 million EP hit really hard"]],
+    ["Time Lord", ["Potato Mode no longer turns off the attacks", "Swipe attack is easier on PC"]],
+    ["Fixes", ["Messages no longer cover the tabs"]],
+  ],
+}, {
   from: "1.7.1", to: "1.8.0", date: "09.12.2026",   // Nico's wording (09.12.)
   sections: [
     ["???", ["Offer parts of the prism to resurrect the ded god"]],
@@ -6255,6 +6323,16 @@ function nextNote() {
   lvTimer = setTimeout(nextNote, 6000);
 }
 $("lvup").addEventListener("click", nextNote);
+/** 1.8.1: messages sit above the roll bar and on top of each other (Mythic message / taunt question, then the message box, then Evil Flob / Bosco). */
+function noteSpot() {
+  const h = (id) => { const e = $(id); return e ? e.offsetHeight : 0; }, up = (x) => (x ? x + 8 : 0), st = document.documentElement.style;
+  const rb = h("rollbar"), mm = up(h("mythmsg")) + up(h("tauntmsg"));
+  if (rb) st.setProperty("--nb", rb - 4 + "px"); else st.removeProperty("--nb");
+  st.setProperty("--mm", mm + "px"); st.setProperty("--nh", mm + up(h("lvup")) + "px");
+}
+const noteRO = window.ResizeObserver ? new ResizeObserver(noteSpot) : null;
+function noteWatch(el) { noteSpot(); if (noteRO) noteRO.observe(el); }
+noteWatch($("rollbar")); noteWatch($("lvup"));
 
 /* ---------- achievements ---------- */
 /** Pays every achievement that is newly reached (XP once, outside the per-roll cap). Level achievements can chain. */
@@ -6926,7 +7004,7 @@ function nextMythMsg() {
     if (ok) { const F = state.feats, k = b.dataset.react, ch = !F.rx || !F.rxs.includes(k); F.rx = 1; if (!F.rxs.includes(k)) F.rxs.push(k); if (ch) { scheduleSave(); checkAch(); } }
     arm(1800);
   });
-  document.body.appendChild(m); arm(left);
+  document.body.appendChild(m); noteWatch(m); arm(left);
   if (e.tt) tauntOn(m, e);                                          // 1.7.1 taunt
 }
 function nextJerry() {
@@ -6998,7 +7076,7 @@ function tauntOffer(r) {
     if (ok) sfxRx(k);
     clearTimeout(tauntT); tauntT = setTimeout(tauntHide, 1500);
   });
-  document.body.appendChild(m);
+  document.body.appendChild(m); noteWatch(m);
   clearTimeout(tauntT); tauntT = setTimeout(tauntHide, TAUNT_S * 1000);
 }
 function tauntHide() {
@@ -7379,7 +7457,160 @@ function untilTs(ts) {
 }
 /** A scored raid roll: dmg (negative = the boss heals) + what happened. Gibbler: Trash and 666 heal him.
  *  Bosco: +7 per 7 in the number, 777 = JACKPOT ×7, Trash = he steals 7 + weapon. Lucky Chip: ×2 on damage (heals stay), one charge per attack. */
+/* ================= 16.12. 100 MILLION (Nico): a raid roll over 100,000,000 EP takes 25 % =================
+   Flat, nothing on top (no weapon, chip, crit, armor, shields, tricks, misses). The Gibbler + 666: heals 25 %. Bling: the brother in front is knocked out.
+   The Time Lord: 10 % of one age (Nico 23.12.; was 25 %). Server: rng_raid_hit (only numbers rng_raid_roll / rng_minion_claim gave out, rng_accounts.big_n). */
+const BIG_EP = 100000000, BIG_P = 0.25, BIG_TL = 0.1;
+function bigHit(n) {
+  const B = raidB || bossOf(raid), hp = Math.max(1, Number(raid.hp) || 1), dn = Number(raid.dmg) || 0, h = { boss: B.id, big: 1, dmg: 0 };
+  const pic = (f) => { try { return f() || ""; } catch (e) { return ""; } };
+  if (B.id === "bling") { const k = blFront(); h.bro = k; h.dmg = blLeft(k); h.bar = { hp: blHp(k), d0: blDmg(k), d1: blHp(k), name: BL_BRO[k].hud, face: BL_HEAD[BL_BRO[k].k] }; return h; }
+  if (B.id === "timelord") h.dmg = Math.max(0, Math.min(hp - 1 - dn, Math.round((hp - 1) / 3 * BIG_TL)));
+  else if (B.id === "gibbler" && String(n).includes("666")) { h.heal = 1; h.dmg = -Math.min(dn, Math.round(hp * BIG_P)); }
+  else h.dmg = Math.min(hp - dn, Math.round(hp * BIG_P));
+  h.bar = { hp, d0: dn, d1: dn + h.dmg, name: String(B.big).replace(/<[^>]*>/g, ""), face: pic(B.face) };   // for the cinematic
+  if (B.id === "bosco" && String(n).includes("777")) h.jack = true;                // coins + the 777 count stay
+  return h;
+}
+/** The 100 MILLION cinematic (~4 s, Claude's design after the PRISMATIC one; Nico 16.12.: "more epic, works on phones").
+ *  1. black, the boss's face + his HP bar, sparks pull into the middle, the stars streak faster, "100 MILLION" drops in letter by letter, the screen trembles
+ *  2. IMPACT: flash, three shockwaves, a spark explosion, god rays, "−25%" slams in, the boss flinches, big shake
+ *  3. the chunk of his bar flashes white and breaks off in shards, HP and damage count, embers rise · then it fades back.
+ *  The Gibbler + 666: green; sparks rise, "+25%" rises in, the bar fills, no shake. Bling: the brother in front, "KNOCKOUT". Reduced motion: the pieces only, no canvas. */
+const BIG_T = { imp: 1500, brk: 1780, out: 3900, end: 4400 };
+const BIG_GOLD = ["255,214,90", "255,150,30", "255,96,24", "255,244,190"], BIG_GREEN = ["120,255,160", "40,230,120", "170,255,215", "230,255,240"];
+function bigFinish(R, more) {
+  const h = [R, ...(more || []).map((m) => m.hit)].find((x) => x && x.big); if (!h || rollFlush) return;
+  const old = $("bigx"); if (old) { if (old._run) old._run.live = false; old.remove(); }
+  const heal = !!h.heal, ko = h.boss === "bling", calm = lowMotion(), T = BIG_T, run = { live: true, raf: 0 };
+  const B = h.bar || { hp: 1, d0: 0, d1: 0, name: "", face: "" }, hp = Math.max(1, B.hp);
+  const at = (ms, f) => setTimeout(() => { if (run.live) f(); }, ms), c01 = (x) => Math.max(0, Math.min(1, x)), PI2 = Math.PI * 2;
+  const left = (d) => Math.max(0, Math.min(hp, hp - d)), frac = (d) => left(d) / hp;
+  const lo = 100 * Math.min(frac(B.d0), frac(B.d1)), hi = 100 * Math.max(frac(B.d0), frac(B.d1)), dn = Math.abs(B.d1 - B.d0);
+  const ov = document.createElement("div"); ov.id = "bigx"; ov._run = run; ov.setAttribute("aria-hidden", "true");
+  ov.className = (heal ? "heal" : ko ? "ko" : "") + (calm ? " lm" : "");
+  ov.innerHTML = `<div class="bx-rays"></div><div class="bx-vig"></div><canvas class="bxcv"></canvas><div class="pcine">` +
+    (B.face ? `<div class="bx-face"><img src="${B.face}" alt=""></div>` : "") +
+    `<div class="bx-title">${[..."100 MILLION"].map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("")}</div>` +
+    `<div class="bx-big"><b>${heal ? "+25%" : ko ? "KNOCKOUT" : h.boss === "timelord" ? "−10%" : "−25%"}</b></div>` +
+    `<div class="bx-bar"><div class="bx-bt"><b>${esc(B.name)}</b><span>${fmt(left(B.d0))} HP</span></div>` +
+    `<div class="bx-hp"><i style="transform:scaleX(${frac(B.d0).toFixed(4)})"></i><u style="left:${lo.toFixed(2)}%;width:${(hi - lo).toFixed(2)}%"></u></div>` +
+    `<div class="bx-dmg">${heal ? "+" : "−"}0${heal ? " HP" : ""}</div></div></div><div class="bx-flash"></div>`;
+  document.body.appendChild(ov); void ov.offsetWidth; ov.classList.add("on");
+  const cine = ov.querySelector(".pcine"), fill = ov.querySelector(".bx-hp i"), chunk = ov.querySelector(".bx-hp u"), hpTxt = ov.querySelector(".bx-bt span"), dmg = ov.querySelector(".bx-dmg");
+  const face = ov.querySelector(".bx-face");
+  const count = (ms) => { const s0 = performance.now(); const tick = () => { if (!run.live) return; const k = c01((performance.now() - s0) / ms), e = 1 - Math.pow(1 - k, 4);
+    hpTxt.textContent = `${fmt(Math.round(left(B.d0 + (B.d1 - B.d0) * e)))} HP`; dmg.textContent = `${heal ? "+" : "−"}${fmt(Math.round(dn * e))}${heal ? " HP" : ""}`; if (k < 1) requestAnimationFrame(tick); }; tick(); };
+  const done = () => { run.live = false; cancelAnimationFrame(run.raf); ov.remove(); };
+  bigSnd(heal);
+  if (calm) {                                    // reduced motion: the pieces, the bar jumps, the numbers count
+    setTimeout(() => { if (!run.live) return; ov.classList.add("boom", "hit2"); fill.style.transform = `scaleX(${frac(B.d1).toFixed(4)})`; count(600); }, 400);
+    setTimeout(() => ov.classList.add("out"), 2800); setTimeout(done, 3300);
+    return;
+  }
+  /* --- canvas: streaking stars, the charge, the explosion, debris, embers --- */
+  const cv = ov.querySelector(".bxcv"), W = innerWidth, H = innerHeight, cx = cv.getContext("2d");
+  cv.width = W; cv.height = H; cx.lineCap = "round";
+  const X0 = W / 2, Y0 = H * 0.45, R0 = Math.hypot(W, H) / 2, COL = heal ? BIG_GREEN : BIG_GOLD;
+  const stars = Array.from({ length: 70 }, () => ({ a: Math.random() * PI2, d: 20 + Math.random() * R0, z: 0.3 + Math.random() * 0.9, r: 0.8 + Math.random() * 1.3, al: 0.25 + Math.random() * 0.55 }));
+  const parts = [], perf = { avg: 16, lite: false }, cap = () => (perf.lite ? 90 : 220);
+  const spark = (x, y, vx, vy, c, life, o = {}) => { if (parts.length >= cap()) return;
+    parts.push({ x, y, vx, vy, c, r: o.r || 1.2 + Math.random() * 2.4, life, fade: o.fade || 0.35, drag: o.drag == null ? 2 : o.drag, g: o.g == null ? 220 : o.g }); };
+  const burst = (x, y, k, v0, v1, life, o = {}) => { for (let i = 0; i < k; i++) { const a = o.a0 != null ? o.a0 + (Math.random() - 0.5) * o.spread : Math.random() * PI2, v = v0 + Math.random() * (v1 - v0);
+    spark(x, y, Math.cos(a) * v, Math.sin(a) * v, o.c || COL[i % COL.length], life * (0.5 + Math.random() * 0.8), o); } };
+  const pick = () => COL[Math.floor(Math.random() * COL.length)];
+  const t0 = performance.now(); let last = t0;
+  const frame = (now) => {
+    if (!run.live) return;
+    run.raf = requestAnimationFrame(frame);
+    const t = now - t0, dt = Math.min(50, now - last) / 1000;
+    perf.avg = perf.avg * 0.9 + (now - last) * 0.1; if (t > 900 && perf.avg > 26) perf.lite = true;   // slow phone: fewer sparks from now on
+    last = now;
+    cx.clearRect(0, 0, W, H); cx.globalCompositeOperation = "lighter";
+    const ch = c01((t - 150) / (T.imp - 150)), warp = t < T.imp ? ch * ch : Math.max(0.06, 1 - (t - T.imp) / 700);
+    for (const s of stars) {                     // stars streak out of the middle, faster while it charges
+      const v = (12 + 900 * warp) * s.z, d0 = s.d; s.d += v * dt;
+      if (s.d > R0 + 20) { s.d = 10 + Math.random() * 60; s.a = Math.random() * PI2; continue; }
+      const ca = Math.cos(s.a), sa = Math.sin(s.a), tail = Math.max(s.r, v * 0.04);
+      cx.strokeStyle = `rgba(255,236,200,${(s.al * c01(t / 400) * (0.5 + 0.5 * c01(s.d / 120))).toFixed(3)})`; cx.lineWidth = s.r;
+      cx.beginPath(); cx.moveTo(X0 + ca * (s.d - tail), Y0 + sa * (s.d - tail)); cx.lineTo(X0 + ca * s.d, Y0 + sa * s.d); cx.stroke();
+    }
+    if (t > 150 && t < T.imp - 60) {             // the charge: sparks pull into the middle, more and more
+      const k = (perf.lite ? 1 : 2) + Math.floor(ch * (perf.lite ? 2 : 4));
+      for (let i = 0; i < k; i++) { const a = Math.random() * PI2, d = 120 + Math.random() * Math.min(W, H) * 0.45, life = 0.28 + Math.random() * 0.18;
+        spark(X0 + Math.cos(a) * d, Y0 + Math.sin(a) * d, -Math.cos(a) * d / life, -Math.sin(a) * d / life, pick(), life, { drag: 0, g: 0, fade: 0.12, r: 1 + Math.random() * 1.6 }); }
+      const gr = cx.createRadialGradient(X0, Y0, 0, X0, Y0, 30 + 60 * ch);   // the core grows
+      gr.addColorStop(0, `rgba(255,255,255,${(0.25 + 0.6 * ch).toFixed(3)})`); gr.addColorStop(0.35, `rgba(${COL[0]},${(0.35 * ch).toFixed(3)})`); gr.addColorStop(1, `rgba(${COL[1]},0)`);
+      cx.fillStyle = gr; cx.beginPath(); cx.arc(X0, Y0, 30 + 60 * ch, 0, PI2); cx.fill();
+    }
+    if (t > T.imp && t < T.out && Math.random() < (perf.lite ? 0.18 : 0.4))   // embers after the hit (heal: they rise from the bar)
+      spark(Math.random() * W, H + 6, (Math.random() - 0.5) * 30, -(60 + Math.random() * 150), pick(), 3, { drag: 0, g: 0, fade: 0.8 });
+    for (let i = parts.length - 1; i >= 0; i--) {  // sparks
+      const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; }
+      const k = 1 - p.drag * dt; p.vx *= k; p.vy = p.vy * k + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      cx.strokeStyle = `rgba(${p.c},${Math.min(1, p.life / p.fade).toFixed(3)})`; cx.lineWidth = p.r;
+      cx.beginPath(); cx.moveTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); cx.lineTo(p.x, p.y); cx.stroke();
+    }
+  };
+  run.raf = requestAnimationFrame(frame);
+  /* --- DOM pieces on the timeline --- */
+  const ring = (x, y, c, big) => { const d = document.createElement("div"); d.className = "pring" + (big ? " big" : ""); d.style.cssText = `left:${x}px;top:${y}px;--pc:${c}`; cine.appendChild(d); setTimeout(() => d.remove(), 1200); };
+  const shake = (amp) => { cine.classList.remove("shake", "over"); void cine.offsetWidth; cine.style.setProperty("--amp", amp); cine.classList.add("shake"); };
+  const rc = heal ? ["#fff", "#5aff8a", "#19d6a6"] : ["#fff", "#ffd23f", "#ff6a1a"];
+  if (!heal) at(T.imp - 550, () => cine.classList.add("over"));                 // it trembles before the hit
+  at(T.imp, () => {
+    ov.querySelector(".bx-flash").classList.add("go"); ov.classList.add("boom");
+    ring(X0, Y0, rc[0], true); setTimeout(() => ring(X0, Y0, rc[1], true), 150); setTimeout(() => ring(X0, Y0, rc[2], true), 300);
+    if (heal) { cine.classList.remove("over"); burst(X0, Y0, perf.lite ? 50 : 110, 160, 700, 1.4, { a0: -Math.PI / 2, spread: 2.6, g: -60, drag: 1.4 }); }
+    else { shake(16); burst(X0, Y0, perf.lite ? 70 : 150, 200, 1250, 1.5); burst(X0, Y0, perf.lite ? 12 : 30, 100, 600, 0.9, { c: "255,255,255" }); }
+    if (face) { face.classList.add(heal ? "heal" : "hit"); }
+    chunk.classList.add("on");
+  });
+  at(T.brk, () => {                              // the chunk breaks off (heal: the bar fills)
+    const br = chunk.getBoundingClientRect(), hp0 = ov.querySelector(".bx-hp");
+    chunk.classList.remove("on"); fill.style.transform = `scaleX(${frac(B.d1).toFixed(4)})`; ov.classList.add("hit2"); count(900);
+    if (heal) { for (let i = 0; i < (perf.lite ? 14 : 30); i++) spark(br.left + Math.random() * br.width, br.top + br.height / 2, (Math.random() - 0.5) * 60, -(80 + Math.random() * 260), pick(), 1.1, { g: 60, drag: 1 }); return; }
+    if (ko && face) face.classList.add("ko");
+    shake(7);
+    const n = Math.max(3, Math.min(7, Math.round((hi - lo) / 5)));
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement("i"); s.className = "bx-shard";
+      s.style.cssText = `left:${(lo + (hi - lo) * i / n).toFixed(2)}%;width:${((hi - lo) / n).toFixed(2)}%;--dx:${Math.round((Math.random() - 0.3) * 120)}px;--dy:${Math.round(90 + Math.random() * 160)}px;--r:${Math.round((Math.random() - 0.5) * 140)}deg;animation-delay:${(i * 0.025).toFixed(3)}s`;
+      hp0.appendChild(s);
+    }
+    for (let i = 0; i < (perf.lite ? 16 : 36); i++) spark(br.left + Math.random() * br.width, br.top + br.height / 2, (Math.random() - 0.4) * 260, -(40 + Math.random() * 220), pick(), 1, { g: 520, drag: 0.8 });
+  });
+  at(T.out, () => ov.classList.add("out"));
+  setTimeout(done, T.end);
+}
+/** Its sound (synth, effects volume): a riser into the hit, a boom + crunch + a big chord (heal: a rising shimmer into a bright chord). */
+function bigSnd(heal) {
+  if (!fxOn() || document.hidden) return;
+  const c = audio(); if (!c || c.state !== "running") return;
+  const t = c.currentTime + 0.02, out = fxBus(c), I = BIG_T.imp / 1000, K = BIG_T.brk / 1000;
+  const tone = (type, f0, f1, at, len, peak, lp) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t + at); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + at + len);
+    let nd = o; if (lp) { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = lp; nd = o.connect(f); }
+    nd.connect(env(c, t + at, peak, len)).connect(out); o.start(t + at); o.stop(t + at + len + 0.05); };
+  const rise = (type, f0, f1, at, len, peak, lp) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + len);
+    g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(peak, t + at + len); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len + 0.06);
+    let nd = o; if (lp) { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = lp; nd = o.connect(f); }
+    nd.connect(g).connect(out); o.start(t + at); o.stop(t + at + len + 0.1); };
+  const nz = (type, fq, at, len, peak) => { const b = c.createBufferSource(), f = c.createBiquadFilter(); b.buffer = noise(c); f.type = type; f.frequency.value = fq;
+    b.connect(f).connect(env(c, t + at, peak, len)).connect(out); b.start(t + at, Math.random() * 0.05, len + 0.05); };
+  if (heal) {
+    rise("sine", 220, 880, 0.15, I - 0.15, 0.12); rise("triangle", 330, 1320, 0.3, I - 0.3, 0.05);
+    [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, j) => tone("sine", f, f, I + j * 0.06, 1.6, 0.08));
+    nz("highpass", 3000, I, 0.8, 0.12); tone("sine", 1568, 1568, K, 1.2, 0.05);
+    return;
+  }
+  rise("sawtooth", 70, 900, 0.1, I - 0.1, 0.07, 1400); rise("sawtooth", 72, 910, 0.1, I - 0.1, 0.05, 1400); rise("sine", 40, 120, 0.2, I - 0.2, 0.25);
+  nz("bandpass", 1500, I - 0.5, 0.5, 0.05);
+  tone("sine", 160, 32, I, 1.3, 0.85); tone("square", 90, 38, I, 0.5, 0.14, 700); nz("lowpass", 1100, I, 0.9, 0.55); nz("highpass", 2600, I, 0.35, 0.22);
+  [130.8, 196, 261.6, 392, 523.3].forEach((f) => tone("sawtooth", f, f, I + 0.05, 1.8, 0.035, 2200));
+  [0, 0.05, 0.11, 0.18].forEach((a) => nz("bandpass", 900 + Math.random() * 1400, K + a, 0.12, 0.25)); tone("triangle", 1046.5, 1046.5, K + 0.1, 1.4, 0.05);
+}
 function raidHitOf(n, tier, total, chip = null, w = weaponDmg()) {                             // 1.7.1: chip (null = take a charge here) + weapon only on the best More Rolls roll
+  if (total > BIG_EP && raid) return bigHit(n);                                    // 16.12. 100 MILLION: flat, nothing on top
   const B = raidB || bossOf(raid), base = isPrismRoll(tier, total) ? RAID_PRISM_DMG : RAID_DMG[tier] || 0, s = String(n), h = { boss: B.id, dmg: 0 };
   if (B.id === "bosco") {
     if (tier === "TRASH") h.dmg = -(BOSCO_STEAL + w);
@@ -7408,6 +7639,7 @@ const critTxt = (R) => (R.cr ? ` · 💥 CRIT ×${R.cr}` : "");
 function raidLine(R) { const v = vTxt(R); return raidLine0(R) + (v ? " · " + v : ""); }   // v1.8: + the variant's part
 function raidLine0(R) {
   const d = R.dmg;
+  if (R.big) return R.heal ? `💚 100 MILLION! The Gibbler heals ${fmt(-d)}` : R.boss === "bling" ? `💥 100 MILLION! KNOCKOUT ${fmt(d)}` : `💥 100 MILLION! ${fmt(d)} damage`;   // 16.12.
   if (R.boss === "timelord") return tlLine(R);                 // v1.8
   if (R.boss === "bling") return blLine(R);
   if (d < 0) return R.boss === "bosco" ? `💰 Bosco steals ${fmt(-d)} HP` : R.boss === "spider" ? `🔧 The spider repairs itself: +${fmt(-d)} HP` : `💚 The Gibbler heals ${fmt(-d)}`;
@@ -7843,7 +8075,7 @@ async function raidRoll(fu = false) {
   const { n, rows, total } = all[bi], tier = tierFor(total);
   // 1.7.1 (Nico): every More Rolls roll counts (XP, badges, quests, stats) and deals damage (Trash heals), in the order they were rolled (fair for "in a row" quests);
   // only the best one (shown big) gets the damage boosts: weapon + Lucky Chip (one charge per attack). The others: chips under it.
-  const chip = state.raid.chip > 0; if (chip) state.raid.chip -= 1;
+  const chip = state.raid.chip > 0 && !(all[bi].total > BIG_EP); if (chip) state.raid.chip -= 1;   // 16.12.: 100 MILLION doesn't use a chip
   let o = null, hit = null; const more = [];
   // 05.12. fix (Nico): hits are worked out Trash rolls first, so a Trash anywhere in the attack turns the Bling trick off for the whole attack.
   blOnce = false;                                                                                // 05.12. (Nico): a Bling trick at most once an attack
@@ -7906,6 +8138,7 @@ function raidFinish() {
     if ((R.boss === "spider" || R.boss === "bling") && R.arm > 0 && !R.blk) { const a = document.createElement("div"); a.className = "armpop"; a.textContent = `🛡️ −${R.arm}`; st.appendChild(a); setTimeout(() => a.remove(), 1400); }
   }
   for (const m of result.more || []) if (m.prism) shoutMythic({ n: m.n, total: m.total, prism: true, roll: 0 });   // 1.7.1: a Prismatic among the other More Rolls rolls
+  bigFinish(R, result.more);                                     // 16.12. 100 MILLION
   if (R.jack || R.anyJack) { coinRain(); casSnd("jack"); }       // v1.6.1: 777 on Bosco (1.7.1: on any roll of the attack)
   if (R.boss === "bling") {                                       // v1.7: dizzled / taxed / stunned (1.7.1: tricks of every roll; Boo-Yah at most once an attack)
     const X = (result.more || []).map((m) => m.hit), sc = [R, ...X].filter((h) => h.scr != null);
@@ -8599,7 +8832,7 @@ $("altar-box").addEventListener("click", (e) => { if (e.target.closest("[data-al
    shifted by one every full turn. Its bar (his HP / 1750 per minute of its clock; Nico 09.12.: more HP, was / 3500) counts your hits too; they still hurt him. Broken = he is 💥 EXPOSED: your hits ×2
    until the next goon. Server: BERSERK clamp ×3, HEALTHY's bar heals 5 % every 15 s, FROSTY's ice (a quarter of its bar) takes hits first (those never reach him),
    COWARDLY runs at half its bar (the next goon comes now), UNDYING breaks once and rises with 25 %. This phone: Ticklish, Hungry, Electric, Berserk ×3, EXPOSED ×2.
-   His attacks after yours (14 % → 30 %; not in Potato Mode / reduced motion): STAB HIM (tap on time), WHAT'S IN THE FRIDGE? (don't tap), HOURGLASS (hold; the 1.8
+   His attacks after yours (TL_ATK; 23.12.: in Potato Mode / reduced motion too): STAB HIM (tap on time), WHAT'S IN THE FRIDGE? (don't tap), HOURGLASS (hold; the 1.8
    Minus Beam made easy) and the goon's own: HELLFIRE (tap them all), HIGHER OR LOWER (tap the bigger one), WEBBED (mash), CHAIN SLASH (swipe). A parry hits back for
    10 + weapon (perfect ×2) and charges the Paradox (1, perfect 2, +1 on the last second). Paradox (server, everyone): at 100 it fires, 0.5 % of his HP; on the last
    second it ends him. Loot: Time Boxes. */
@@ -8608,6 +8841,7 @@ const TL_ERAS = ["gibbler", "bosco", "spider", "bling"];            // the ded g
 const TL_FACE = ["timelord-1.webp", "timelord-2.webp", "timelord-3.webp"], TL_AGE = [0, 1, 2, 2];
 const TL_ATK = [0.06, 0.1, 0.2, 0.24],   /* Nico 09.12.: lower, more in the early ages (was 14/20/26/30 %) */ TL_SPD = [1, 0.94, 0.86, 0.82];
 const TL_GC = AL_RING, TL_GLEN = [180000, 120000, 60000];          // his prism clock (the altar ring, clockwise from 12) · a goon's time by his age (rng_tl_glen)
+const TL_ARM = ["¾", "⅗", "½"];                                     // Nico 23.12.: more armor in ages 2 + 3: what he takes of a hit while a goon stands (server rng_raid_hit: 0.75 / 0.6 / 0.5)
 const TL_GN = { gibbler: "GIBBLER", bosco: "BOSCO", spider: "SPIDER", bling: "BLING BROTHERS" };
 const TL_PARTS = Object.fromEntries(PRISM_COLORS.map((c) => [c, ["💠", PRISM_N[c] + " part of the prism", PRISM_N[c]]]));
 const tlOn = (r = raid) => !!r && r.boss === "timelord";
@@ -8644,14 +8878,14 @@ function tlHit(n, tier, total, w) {
   if (h.dmg > 0 && tlNow && tlNow.zero) { h.z0 = 1; h.dmg = 0; }
   else if (h.dmg > 0 && tlNow && tlNow.half) { h.hf = 1; h.dmg = Math.max(1, Math.round(h.dmg / 2)); }
   if (h.dmg > 0 && tlNow && tlNow.ex) { h.ex = 1; h.dmg *= 2; }    // 09.12. EXPOSED: his goon is broken
-  else if (h.dmg > 0 && tlNow && tlNow.gd) h.gd = 1;               // Nico 09.12.: a goon stands: he takes 75 % (the server does it; the goon's bar takes it all)
+  else if (h.dmg > 0 && tlNow && tlNow.gd) h.gd = tlNow.gd;       // Nico 09.12.: a goon stands: he takes TL_ARM (the server does it; the goon's bar takes it all)
   return h;
 }
 /** The damage line under an attack on him (raidLine adds the goon's part: vTxt). */
 function tlLine(R) {
   const d = R.dmg;
   if (R.imm) return "⌛ IMMUNE · ⏳ +1";
-  const ex = [R.ex ? "💥 ×2" : "", R.gd && !R.z0 ? "🛡️ ¾" : "", R.z0 ? "🫥 ×0" : "", R.hf ? "👴 ×½" : "", R.chip ? "×2" : ""].filter(Boolean);
+  const ex = [R.ex ? "💥 ×2" : "", R.gd && !R.z0 ? `🛡️ ${TL_ARM[R.gd - 1]}` : "", R.z0 ? "🫥 ×0" : "", R.hf ? "👴 ×½" : "", R.chip ? "×2" : ""].filter(Boolean);
   const main = d < 0 ? `⏪ The Time Lord rewinds ${fmt(-d)} HP` : R.z0 ? "🫥 SKIPPED! 0 damage" : `⚔️ ${fmt(d)} damage`;
   return main + (ex.length ? " · " + ex.join(" · ") : "") + critTxt(R);
 }
@@ -8764,6 +8998,7 @@ function tlSync() {
   else if (z > R.tlz.z) { const from = R.tlz.z; R.tlz.z = z; scheduleSave(); tlStep(from, z); }
   if (raid.won && R.tlw !== id) { R.tlw = id; scheduleSave(); if (!tlShotNow) setTimeout(() => tlFinOnce(id), 300); }
   const G = tlGoon(); if (G) tlGoonSeen(G);
+  tlStunSync();
   tlApplyEra();
 }
 let tlFinId = 0;                                                    // 08.12. fix: the end played twice (your final shot / reduced motion / a shot that had to wait)
@@ -8792,7 +9027,7 @@ const TL_QS = {
 const tlPool = (z) => { const G = tlGoon(); return z >= 3 ? ["stab", "fridge", "gfridge", "hold", ...TL_ERAS] : ["stab", ...(z >= 1 ? ["fridge", "gfridge"] : []), ...(z >= 2 ? ["hold"] : []), ...(G && !G.brk ? [G.b] : [])]; };   // 09.12.: + his goon's own attack
 let tlBusy = false;
 function tlCounterMaybe() {
-  if (lowMotion() || rollFlush || !raidMode || !tlOn() || raid.won || tlBusy || document.hidden || view !== "roll") return;
+  if (rollFlush || !raidMode || !tlOn() || raid.won || tlBusy || document.hidden || view !== "roll") return;
   const z = tlSeg(); if (Math.random() >= TL_ATK[z]) return;
   tlBusy = true; setTimeout(() => tlAttack(z), 400);
 }
@@ -8802,6 +9037,14 @@ function tlWarn(on) {
   const old = $("tlwarn"); if (old) old.remove();
   const st = $("stage"); if (!on || !st) return;
   const w = document.createElement("div"); w.id = "tlwarn"; w.innerHTML = `<img src="${tlFace()}" alt="">⚠️ GET READY`; st.appendChild(w);
+}
+/** 23.12. (Nico): 5 of his hits in a row without a parry = stunned for 3 min (against autorolling). Kept in the save, so a reload doesn't end it. */
+const TL_KO_N = 5, TL_KO_MS = 180000;
+const tlMiss = () => { const R = state.raid; if (!R.tlm || R.tlm.id !== raid.id) R.tlm = { id: raid.id, n: 0, t: 0 }; return R.tlm; };
+function tlStunSync() {
+  const M = state.raid.tlm, now = Date.now(); if (!M || !tlOn() || raid.won || M.id !== raid.id || M.t <= now) return;
+  const t = Math.min(M.t, now + TL_KO_MS); if (raidCd.until < t - 1000) { raidCd.until = t; raidCd.total = TL_KO_MS; }
+  if (blStunned < t) { blStunned = t; updateButton(); }
 }
 const TL_STEAL = 5;                                                 // 09.12. a miss: the Paradox −5 for everyone + his goon's bar full again (server)
 async function tlAttack(z, force) {                                // force: one attack (test page)
@@ -8821,6 +9064,7 @@ async function tlAttack(z, force) {                                // force: one
   const last = tlSeg() >= 3, big = (txt, cls) => { const b = document.createElement("div"); b.className = "qbig " + cls; b.innerHTML = txt; ov.appendChild(b); };
   let dmg = 0, chg = 0;
   if (res.ok) {
+    tlMiss().n = 0;
     chg = (res.perfect ? 2 : 1) + (last ? 1 : 0); dmg = last ? 0 : (10 + w) * (res.perfect ? 2 : 1);
     state.raid.par += 1; if (res.perfect) state.raid.perf += 1; if (pick === "stab") state.raid.stab += 1; if (pick === "fridge") state.raid.frc += 1;
     const t = pick === "stab" ? (res.perfect ? "STABBED!" : "STAB!") : pick === "fridge" ? "LEFT SHUT" : pick === "gfridge" ? "OPENED IT" : res.perfect ? "PERFECT!" : "PARRY!";
@@ -8840,6 +9084,8 @@ async function tlAttack(z, force) {                                // force: one
     else if (pick === "gibbler") { const s = sec(4 * Math.max(1, res.miss || 1)); blStun(s * 1000); state.raid.stun += 1; t = `BURNED<small>+${s} s</small>`; }
     else if (pick === "spider") { const s = sec(12); blStun(s * 1000); state.raid.stun += 1; t = `STUCK<small>+${s} s</small>`; }
     else { tlFx.half = Math.max(tlFx.half, n(5)); t = `SLASHED<small>next ${n(5)} attacks ×½</small>`; }
+    const M = tlMiss(); M.n += 1;
+    if (M.n >= TL_KO_N) { M.n = 0; M.t = Date.now() + TL_KO_MS; tlStunSync(); t = `STUNNED<small>😵 ${vClock(TL_KO_MS)}</small>`; }
     t += `<small>⏳ −${TL_STEAL}${G && !G.brk ? ` · ${VARIANTS[G.c].e} healed` : ""}</small>`;
     big(t, "no"); tlSnd("hit"); setTimeout(() => tlMp3("laugh"), 250);
     if (!lowMotion()) { document.body.classList.remove("tlhurt"); void document.body.offsetWidth; document.body.classList.add("tlhurt"); setTimeout(() => document.body.classList.remove("tlhurt"), 500); }
@@ -8909,15 +9155,22 @@ function qte(kind, o = {}) {
         if (!left) end(true, now() <= 0.62 * W); });
       at(W, () => end(false, false, left));
     } else if (kind === "divide") {                                // a blade: swipe the way the arrow points
-      const dir = tlPick(["l", "r", "u", "d"]), W = 1150 * s;
+      const dir = tlPick(["l", "r", "u", "d"]), pc = matchMedia("(hover: hover) and (pointer: fine)").matches, W = (pc ? 1725 : 1150) * s;   // 23.12. (Nico): easier on PC: ×1.5 time, a mouse flick needs no button, WASD too
       el.style.setProperty("--t", W + "ms");
       el.innerHTML = head + `<div class="qd qd-${dir}"><i class="qd-sl"></i><b class="qd-g">${Q.g}</b><i class="qd-ar"></i></div><i class="qt-bar"><u></u></i>`;
-      let sx = null, sy = null;
+      let sx = null, sy = null, tr = [];
       const go = (g) => end(g === dir, g === dir && now() <= 0.5 * W);
       on("pointerdown", (e) => { e.preventDefault(); sx = e.clientX; sy = e.clientY; });
-      on("pointermove", (e) => { if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) < 34) return; sx = null; go(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "l" : "r") : dy < 0 ? "u" : "d"); });
+      on("pointermove", (e) => {
+        if (sx == null && e.pointerType === "mouse" && !e.buttons) {   // mouse without a button: a quick flick the right way counts, others are ignored
+          const t = now(); tr = tr.filter((q) => t - q[2] < 150); tr.push([e.clientX, e.clientY, t]);
+          const x = e.clientX - tr[0][0], y = e.clientY - tr[0][1], f = { l: -x, r: x, u: -y, d: y }[dir], o = Math.abs(dir === "l" || dir === "r" ? y : x);
+          if (t > 200 && f >= 70 && f > 1.3 * o) go(dir);
+          return;
+        }
+        if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) < 34) return; sx = null; go(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "l" : "r") : dy < 0 ? "u" : "d"); });
       on("pointerup", () => { sx = null; });
-      key((e) => { const g = { ArrowLeft: "l", ArrowRight: "r", ArrowUp: "u", ArrowDown: "d" }[e.key]; if (g) { e.preventDefault(); go(g); } });
+      key((e) => { const g = { ArrowLeft: "l", ArrowRight: "r", ArrowUp: "u", ArrowDown: "d", a: "l", d: "r", w: "u", s: "d" }[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (g) { e.preventDefault(); go(g); } });
       at(W, () => end(false));
     } else if (kind === "root") {                                  // a cage: mash to break out
       const N = o.n || 10, W = 2300 * s; el.style.setProperty("--t", W + "ms");
@@ -9196,7 +9449,7 @@ function vAttackStart(all) {
   tlNow = null; vNow = null;
   let v = vKey(), G = null;
   if (tlOn()) {
-    G = tlGoon(); tlNow = { zero: tlFx.zero > 0, half: tlFx.half > 0, ex: !!(G && G.brk), gd: !!(G && !G.brk) }; if (tlFx.zero > 0) tlFx.zero -= 1; if (tlFx.half > 0) tlFx.half -= 1;
+    G = tlGoon(); tlNow = { zero: tlFx.zero > 0, half: tlFx.half > 0, ex: !!(G && G.brk), gd: G && !G.brk ? Math.min(3, tlSeg() + 1) : 0 }; if (tlFx.zero > 0) tlFx.zero -= 1; if (tlFx.half > 0) tlFx.half -= 1;
     if (!G || G.brk) return;
     v = G.c;                                                        // 09.12.: his goon = a variant (Berserk: all its time)
   }
