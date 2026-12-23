@@ -140,7 +140,7 @@ body.glass .tabs { background: linear-gradient(to bottom, rgb(12 14 20 / .5) 55%
   padding: 9px 10px 9px 12px; border-radius: 16px; background: #1a1206f2; border: 1px solid #ffd23f66; box-shadow: 0 8px 30px #000a, 0 0 18px #ffb40a33; color: #fff4d6; animation: nx-mmin .45s cubic-bezier(.2,.8,.2,1) both; }
 body:has(> #lootfx) :is(#mythmsg, #tauntmsg) { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }   /* not over the loot box buttons */
 :is(#mythmsg, #tauntmsg).out { animation: nx-mmout .35s ease-in both; }
-:is(#mythmsg, #tauntmsg).prism { background: #0d0d16f2; border-color: #c86bff88; box-shadow: 0 8px 30px #000a, 0 0 18px #6f8cff44; }
+:is(#mythmsg, #tauntmsg).prism { height: auto; image-rendering: auto; background: #0d0d16f2; border-color: #c86bff88; box-shadow: 0 8px 30px #000a, 0 0 18px #6f8cff44; }
 :is(#mythmsg, #tauntmsg) .av { width: 40px; height: 40px; border-radius: 10px; display: block; --pr: 10px; }
 :is(#mythmsg, #tauntmsg) .av img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: crisp-edges; image-rendering: pixelated; }   /* hotfix 07.12.: the picture filled only the top-left 32 px of the box */
 :is(#mythmsg, #tauntmsg) .mmt { font-size: 13px; line-height: 1.3; min-width: 0; }
@@ -154,7 +154,7 @@ body:has(> #lootfx) :is(#mythmsg, #tauntmsg) { bottom: calc(96px + env(safe-area
 :is(#mythmsg, #tauntmsg) .mmreact:disabled { font-size: 18px; opacity: .85; }
 :is(#mythmsg, #tauntmsg) .mmreact { display: grid; place-items: center; padding: 0; }
 :is(#mythmsg, #tauntmsg) .mmreact svg { width: 24px; height: 24px; }
-:is(#mythmsg, #tauntmsg) .mmpick { grid-column: 1 / -1; order: -1; max-height: 50vh; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+:is(#mythmsg, #tauntmsg) .mmpick { grid-column: 1 / -1; order: -1; max-height: min(50vh, calc(100vh - var(--nb, 12px) - 130px)); overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 :is(#mythmsg, #tauntmsg) .mmpick[hidden] { display: none; }
 :is(#mythmsg, #tauntmsg) .mmpick button { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 12px; border: 1px solid #ffd23f55; background: #ffffff12; color: #fff; font: 700 14px system-ui, sans-serif; cursor: pointer; }
 :is(#mythmsg, #tauntmsg) .mmpick img { width: 34px; height: 34px; border-radius: 8px; image-rendering: auto; }
@@ -4486,7 +4486,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "b255ced2086c";                                  // filled in by build_site.py
+const BUILD = "025c41bbd2ed";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -9051,15 +9051,20 @@ async function tlAttack(z, force) {                                // force: one
   if (!raidMode || !tlOn() || raid.won || view !== "roll" || document.hidden || $("lootfx") || $("tlfx") || $("prfx") || $("jerrypop") || $("mythmsg") || $("tauntmsg")) { tlBusy = false; return; }   // 09.12. fix: not under a reaction / banner
   const pick = force || tlPick(tlPool(z)), kind = TL_QK[pick], rid = raid.id, w = weaponDmg();
   tlMp3("warn"); tlWarn(true);                                      // Jerma's weird noise + the sign: here it comes (09.12.: ~1.4 s to get ready)
-  await new Promise((ok) => setTimeout(ok, 1000));
+  let away = document.hidden;                                       // 24.12. (Nico): leaving the page from GET READY on = the attack fails
+  await new Promise((ok) => {
+    const t = setTimeout(go, 1000), f = () => { if (document.hidden) { away = true; go(); } };
+    function go() { clearTimeout(t); document.removeEventListener("visibilitychange", f); ok(); }
+    document.addEventListener("visibilitychange", f);
+  });
   tlWarn(false);
   if (!raidMode || view !== "roll") { tlBusy = false; return; }
   const ov = document.createElement("div"); ov.id = "tlqte"; ov.className = "k-" + pick;
   document.body.appendChild(ov); void ov.offsetWidth; ov.classList.add("on");
-  if (pick === "stab") tlMp3("stab"); else if (pick === "fridge" || pick === "gfridge") tlMp3("fridge", true);
-  const res = await qte(kind, { pad: ov, s: TL_SPD[z], k: z >= 2 ? 5 : z >= 1 ? 4 : 3, n: z >= 2 ? 12 : 10, skin: TL_QS[pick], face: tlFace(), w: pick === "fridge" || pick === "gfridge" ? 4100 : 0, fridge: pick === "fridge" || pick === "gfridge", open: pick === "gfridge" });
+  if (away) tlStop(); else if (pick === "stab") tlMp3("stab"); else if (pick === "fridge" || pick === "gfridge") tlMp3("fridge", true);
+  const res = away ? { ok: false, perfect: false, miss: 0 } : await qte(kind, { pad: ov, s: TL_SPD[z], k: z >= 2 ? 5 : z >= 1 ? 4 : 3, n: z >= 2 ? 12 : 10, skin: TL_QS[pick], face: tlFace(), w: pick === "fridge" || pick === "gfridge" ? 4100 : 0, fridge: pick === "fridge" || pick === "gfridge", open: pick === "gfridge" });
   if (pick === "fridge" || pick === "gfridge") tlStop();
-  const fin = (ms) => setTimeout(() => { ov.classList.add("out"); setTimeout(() => ov.remove(), 320); tlBusy = false; updateButton(); }, ms);
+  const fin = (ms) => document.hidden ? document.addEventListener("visibilitychange", () => fin(ms), { once: true }) : setTimeout(() => { ov.classList.add("out"); setTimeout(() => ov.remove(), 320); tlBusy = false; updateButton(); }, ms);
   if (res.cancel) { fin(0); return; }
   const last = tlSeg() >= 3, big = (txt, cls) => { const b = document.createElement("div"); b.className = "qbig " + cls; b.innerHTML = txt; ov.appendChild(b); };
   let dmg = 0, chg = 0;
@@ -9108,7 +9113,7 @@ const QTE = {
 };
 var qteOn = null;                                                   // var: onRoll() asks (the attack button waits while one runs)
 function qteCancel() { if (qteOn) qteOn.cancel(); }
-document.addEventListener("visibilitychange", () => { if (document.hidden) qteCancel(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && qteOn) qteOn.fail(); });   // 24.12. (Nico): tabbing out = a miss (was: cancelled, no penalty)
 function qte(kind, o = {}) {
   return new Promise((done) => {
     const s = o.s || 1, pad = o.pad, Q = { ...QTE[kind], ...(o.skin || {}) }, el = document.createElement("div"), t0 = performance.now(), jobs = [], H = [];
@@ -9122,7 +9127,7 @@ function qte(kind, o = {}) {
       setTimeout(() => el.remove(), cancel ? 0 : 700);
       done({ ok: !!ok && !cancel, perfect: !!(ok && perfect) && !cancel, miss, kind, cancel });
     };
-    qteOn = { kind, cancel: () => end(false, false, 0, true) };
+    qteOn = { kind, cancel: () => end(false, false, 0, true), fail: () => end(false) };
     el.className = `qte q-${kind}`; el.style.setProperty("--s", s);
     const head = `<div class="qt-cmd"><b>${Q.g} ${Q.n}</b>${Q.cmd}</div>`;
     const key = (f) => on("keydown", (e) => { if (e.repeat) return; f(e); }, document);
