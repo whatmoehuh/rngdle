@@ -4486,7 +4486,7 @@ window.addEventListener("pageshow", (e) => { if (e.persisted && ready) { ping(tr
       (iPhones resume the home-screen app instead of reloading it, and GitHub Pages lets phones cache the page for 10 minutes.)
    B: the server knows the oldest game version it still accepts (rng_meta.min_ver). Older pages can't save or roll and reload too.
    The reload goes to ?v=<build>: a new address, so the phone can't answer it from its cache. */
-const BUILD = "025c41bbd2ed";                                  // filled in by build_site.py
+const BUILD = "1b5d790b04b7";                                  // filled in by build_site.py
 const verNum = () => APP_VERSION.split(".").reduce((a, x) => a * 100 + (Number(x) || 0), 0);   // "1.4.1" → 10401
 const UPD_KEY = "rngdle-site-upd";
 let updTo = "", updGoing = false, updChecked = 0;
@@ -9151,13 +9151,15 @@ function qte(kind, o = {}) {
       at(C, () => { el.classList.add("fire"); qSnd("sand"); });
       at(C + B, () => { clearInterval(tk); if (down >= 0) add(down, C + B); const ok = held >= NEED * B; end(ok, ok && first >= 0 && first <= C && held >= 0.9 * B); });
     } else if (kind === "times") {                                 // targets pop up: tap every one
-      const K = o.k || 3, W = (900 + 230 * K) * s, pts = [];
+      const K = o.k || 3, pc = matchMedia("(hover: hover) and (pointer: fine)").matches, W = (900 + 230 * K) * s * (pc ? 1.5 : 1), pts = [];   // 26.12. (Nico): easier on PC: ×1.5 time, the mouse only has to touch them
       for (let i = 0; i < K; i++) { let p; for (let j = 0; j < 30; j++) { p = [12 + Math.random() * 76, 26 + Math.random() * 52]; if (pts.every((q) => Math.hypot(q[0] - p[0], (q[1] - p[1]) * 1.6) > 22)) break; } pts.push(p); }
       el.style.setProperty("--t", W + "ms");
       el.innerHTML = head + `<div class="qx-w">${pts.map(([x, y], i) => `<button class="qx" type="button" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--d:${Math.round(i * 140 * s)}ms" aria-label="${Q.g}">${Q.g}</button>`).join("")}</div><i class="qt-bar"><u></u></i>`;
       let left = K;
-      on("pointerdown", (e) => { const b = e.target.closest(".qx"); e.preventDefault(); if (!b || b.classList.contains("hit")) return; b.classList.add("hit"); left--; qSnd("pop", K - left);
-        if (!left) end(true, now() <= 0.62 * W); });
+      const pop = (e) => { const b = e.target.closest(".qx"); if (!b || b.classList.contains("hit")) return; b.classList.add("hit"); left--; qSnd("pop", K - left);
+        if (!left) end(true, now() <= 0.62 * W); };
+      on("pointerdown", (e) => { e.preventDefault(); pop(e); });
+      const sweep = (e) => { if (e.pointerType === "mouse") pop(e); }; on("pointerover", sweep); on("pointermove", sweep);
       at(W, () => end(false, false, left));
     } else if (kind === "divide") {                                // a blade: swipe the way the arrow points
       const dir = tlPick(["l", "r", "u", "d"]), pc = matchMedia("(hover: hover) and (pointer: fine)").matches, W = (pc ? 1725 : 1150) * s;   // 23.12. (Nico): easier on PC: ×1.5 time, a mouse flick needs no button, WASD too
